@@ -555,31 +555,14 @@ class VoiceLiveService : Service() {
             if (cmd in listOf("get_battery_status", "get_wifi_status", "get_bluetooth_status")) {
                 VoiceLiveServiceManager.listener?.speakResultWithTTS(result)
             } else if (cmd in listOf("get_weather", "weather")) {
+                val formattedWeather = com.example.voicebrainlive.weather.WeatherNarrative.formatIfStructured(result)
                 serviceScope.launch(Dispatchers.Main) {
                     val weatherSpeaker = NaturalWeatherSpeaker(this@VoiceLiveService)
-                    if (result.startsWith("WEATHER_DATA|")) {
-                        val parts = result.split("|")
-                        if (parts.size >= 10) {
-                            weatherSpeaker.speakWeather(
-                                temperature = parts[2].toIntOrNull() ?: 0,
-                                minTemp = parts[3].toIntOrNull() ?: 0,
-                                maxTemp = parts[4].toIntOrNull() ?: 0,
-                                weatherCode = parts[5].toIntOrNull() ?: 0,
-                                location = parts[1],
-                                isRainExpected = parts[6].toBoolean(),
-                                humidity = parts[7].toIntOrNull() ?: 0,
-                                windSpeed = parts[8].toDoubleOrNull() ?: 0.0,
-                                rainSummary = parts.getOrNull(10).orEmpty()
-                            )
-                        } else {
-                            weatherSpeaker.speakSimple(result)
-                        }
-                    } else {
-                        weatherSpeaker.speakSimple(result)
-                    }
+                    weatherSpeaker.speakSimple(formattedWeather)
                     delay(12000)
                     weatherSpeaker.shutdown()
                 }
+                return@GeminiLiveClient formattedWeather
             }
             result
         }

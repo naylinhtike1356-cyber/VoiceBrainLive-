@@ -368,7 +368,8 @@ class GeminiLiveClient(
                                 |- NEVER respond to background noise, ambient room conversations, TV audio, or unclear whispers. If speech is ambient or not addressed to you, STAY COMPLETELY SILENT.
                                 |- NEVER execute any tool or command unprompted. ONLY call tools that the user directly and explicitly asked for.
                                 |
-                                |WEATHER: ALWAYS use get_weather.
+                                |WEATHER & PHONE LOCATION: ALWAYS use get_weather. When the user asks for current/phone location or morning weather (e.g. "မနက်ခင်း ရာသီဥတု", "လက်ရှိတည်နေရာ ရာသီဥတု", "ဒီနေ့ ရာသီဥတု"), omit 'target' (leave blank so real phone GPS location is used) and pass value='morning' or 'today'. Speak the exact resolved district/city name, morning-to-afternoon temperature shift, feels-like temperature, and rain/clothing advice naturally in Burmese.
+                                |GARMIN CONNECT & HEALTH COACHING: When the user asks to check Garmin / Garmin Connect ("Germin connect", "ဂါမင်", "Body Battery", "Stress") or inspect their watch health data and give advice, ALWAYS call 'inspect_garmin_connect' (target='all'). It automatically opens Garmin Connect, reads Body Battery, Stress, Sleep Score, Heart Rate, Steps & Calories, and returns personalized Burmese health advice—speak both the numbers and warm actionable advice clearly!
                                 |REMINDERS/SALARY/CALENDAR: Use tools.
                                 |SMART GEM: switch_gem based on task.
                                 |AUTONOMOUS AI AGENT: For multi-step goals (e.g. morning brief = weather + calendar + reminders + health; researching news/topics and saving to Notion/Notes; multi-step screen navigation), call 'get_morning_brief', 'research_to_notion', or 'run_agent_goal' with target=<goal> (and optional value=<semicolon-separated step commands like open_app:YouTube;click_text:Search>).
@@ -541,6 +542,9 @@ class GeminiLiveClient(
                             put("run_macro")
                             put("create_and_play_playlist")
                             put("get_health_summary")
+                            put("inspect_garmin_connect")
+                            put("get_body_battery")
+                            put("get_stress_data")
                             put("get_sleep_data")
                             put("get_activity_data")
                             put("get_workout_data")
@@ -555,7 +559,7 @@ class GeminiLiveClient(
                     })
                     put("value", JSONObject().apply {
                         put("type", "string")
-                        put("description", "Value: get_weather=today|tomorrow|week. set_reminder=time. set_volume=0-150. get_current_time=time|date. MUSIC SLEEP: set_music_sleep_timer value=1..180 minutes; start_bedtime_music target=bedtime|resume and value=1..180 minutes plays now and pauses later. NEVER use set_timer, set_reminder or add_scheduled_routine to stop music: they are not media sleep timers. cancel_music_sleep_timer cancels the pause deadline. set_alarm target=HH:mm opens Clock setup and schedules local Luma wake speech (two alarms); user must confirm Clock. stop_wake_alarm stops only the app-owned due Luma wake session and requests dismissal of its exact Clock label; it cannot dismiss unrelated Clock alarms. For Notion: Markdown content to save or append. SMS/Messenger=message. For create_and_play_playlist: song list.")
+                        put("description", "Value: get_weather=morning|today|tomorrow|week (leave target empty for current phone GPS location). inspect_garmin_connect target=all|sleep|activity|body_battery|stress. set_reminder=time. set_volume=0-150. get_current_time=time|date. MUSIC SLEEP: set_music_sleep_timer value=1..180 minutes; start_bedtime_music target=bedtime|resume and value=1..180 minutes plays now and pauses later. NEVER use set_timer, set_reminder or add_scheduled_routine to stop music: they are not media sleep timers. cancel_music_sleep_timer cancels the pause deadline. set_alarm target=HH:mm opens Clock setup and schedules local Luma wake speech (two alarms); user must confirm Clock. stop_wake_alarm stops only the app-owned due Luma wake session and requests dismissal of its exact Clock label; it cannot dismiss unrelated Clock alarms. For Notion: Markdown content to save or append. SMS/Messenger=message. For create_and_play_playlist: song list.")
                     })
                     put("artist", JSONObject().apply {
                         put("type", "string")

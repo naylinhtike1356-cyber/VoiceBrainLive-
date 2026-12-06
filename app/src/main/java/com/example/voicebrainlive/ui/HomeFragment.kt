@@ -148,6 +148,14 @@ class HomeFragment : Fragment() {
                                 }
                             }
                         },
+                        onOpenAccessibilitySettings = {
+                            performHaptic()
+                            try {
+                                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            } catch (_: Exception) {
+                                startActivity(Intent(requireContext(), SettingsActivity::class.java))
+                            }
+                        },
                         onOpenAssistSettings = {
                             performHaptic()
                             try {

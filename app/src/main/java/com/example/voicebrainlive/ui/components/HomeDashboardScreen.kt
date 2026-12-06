@@ -75,6 +75,7 @@ fun HomeDashboardScreen(
     accessibilityReady: Boolean = false,
     agentState: AgentProgressBus.AgentExecutionState = AgentProgressBus.AgentExecutionState(),
     onToggleWakeWord: (() -> Unit)? = null,
+    onOpenAccessibilitySettings: (() -> Unit)? = null,
     onOpenAssistSettings: (() -> Unit)? = null,
     onRunAgentMission: ((String) -> Unit)? = null
 ) {
@@ -200,7 +201,7 @@ fun HomeDashboardScreen(
             TelemetryPill(
                 label = if (accessibilityReady) "🦾 Screen Co-Pilot: ON" else "🦾 Screen Co-Pilot: Setup",
                 active = accessibilityReady,
-                onClick = { onOpenAssistSettings?.invoke() ?: onStatusCardClick() }
+                onClick = { onOpenAccessibilitySettings?.invoke() ?: onOpenAssistSettings?.invoke() ?: onStatusCardClick() }
             )
             TelemetryPill(
                 label = "⚡ Default Assist",
@@ -350,6 +351,10 @@ fun HomeDashboardScreen(
         ) {
             AgentMissionChip("☀️ Morning Brief") {
                 val cmd = "မနက်ခင်း အစီအစဉ် ပြောပြပေး"
+                onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
+            }
+            AgentMissionChip("⌚ Garmin Health") {
+                val cmd = "Garmin Connect စစ်ပြီး ကျန်းမာရေး အကြံပေးပါ"
                 onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
             }
             AgentMissionChip("📰 AI News → Notion") {

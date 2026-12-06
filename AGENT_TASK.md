@@ -1,5 +1,23 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## Morning Accurate Phone Location Weather & Garmin Connect Health Co-Pilot Upgrade
+
+- **Assigned To**: Antigravity
+- **Status**: `[x] DONE` (Host build, unit tests, and signed v1.7.2 release packaging complete)
+- **Verification Evidence**:
+  - `:app:compileDebugKotlin`: PASS (`BUILD SUCCESSFUL`).
+  - Focused tests (`GarminHealthInspectorTest`, `MorningLocationWeatherTest`, `HealthStoragePrivacyTest`, `HealthDataValidityTest`, `WeatherNarrativeTest`, `AutonomousAgentEngineTest`, `ToolRegistryTest`, `CommandSafetyPolicyTest`, `OfflineNaturalPhrasesTest`, `LocationPermissionBoundaryTest`, `StartupLaunchTest`): **130/130 PASS**.
+  - Full `:app:testDebugUnitTest`: **1,202 / 1,204 PASS** (only 2 pre-existing Robolectric `BuildConfig` incremental-cache failures in `AppUpdateActivityTest` and `InAppUpdateContractTest`).
+  - `:app:lintVitalRelease` & `:app:assembleRelease`: PASS — signed `VoiceBrainLive-v1.7.2-27.apk` (8,518,261 bytes, SHA-256 `24bc2c4e833a6cc2a73bbd3210889bb7e7fc0b3ce0c6065d4882e96fa82255a6`).
+  - `scripts/verify-release-assets.ps1`: PASS (`READY FOR DEPLOYMENT`).
+- **Scope**:
+  1. App-wide audit remediation: unblock `get_morning_brief`, `run_agent_goal`, `research_to_notion`, and `inspect_garmin_connect` in `CommandSafetyPolicy`; fix Android 12+ (`targetSdk=35`) paired `ACCESS_FINE_LOCATION` + `ACCESS_COARSE_LOCATION` runtime permission requests in `MainActivity` and `OnboardingActivity`; fix Home Screen Co-Pilot Accessibility shortcut.
+  2. Morning & Real-Time Phone Location Weather: implement `PhoneLocationResolver` (live `FusedLocationProviderClient.getCurrentLocation` + `lastLocation` + `LocationManager` + Android `Geocoder` / BigDataCloud reverse geocoding + Open-Meteo city geocoding), wire `WeatherAppReader` into `UnifiedNotificationListenerService`, eliminate hardcoded `Seoul (fallback)` in `UtilityHandler` & `ProactiveRainWorker`, use `timezone=auto` + `apparent_temperature`, and add morning-to-afternoon progression & rain window narratives.
+  3. Garmin Connect App Inspection & Health Advice: implement `GarminHealthInspector` (`com.garmin.android.apps.connectmobile` launch, Accessibility screen-load wait, multi-card read & gentle scroll, multi-node Garmin card parser for Body Battery, Stress, Sleep Score, Resting HR, HRV, SpO2, Steps, Calories, Intensity Minutes), merge with `HealthManager` encrypted storage & Health Connect, and upgrade `HealthAdviceEngine` with personalized Burmese health coaching.
+  4. Unit tests and full `:app:compileDebugKotlin` + `:app:testDebugUnitTest` verification.
+
+---
+
 ## J.A.R.V.I.S. / Siri-Class Voice AI & Autonomous Agent Upgrade
 
 - **Assigned To**: Antigravity

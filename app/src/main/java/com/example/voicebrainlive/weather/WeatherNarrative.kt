@@ -1,5 +1,7 @@
 package com.example.voicebrainlive.weather
 
+import kotlin.math.abs
+
 /**
  * Converts raw weather numbers into short, natural Burmese speech.
  *
@@ -18,6 +20,32 @@ object WeatherNarrative {
         humidity: Int,
         windSpeed: Double,
         rainSummary: String = ""
+    ): String = currentDetailed(
+        location = location,
+        temperature = temperature,
+        minTemp = minTemp,
+        maxTemp = maxTemp,
+        weatherCode = weatherCode,
+        isRainExpected = isRainExpected,
+        humidity = humidity,
+        windSpeed = windSpeed,
+        rainSummary = rainSummary,
+        feelsLike = null,
+        morningProgression = ""
+    )
+
+    fun currentDetailed(
+        location: String,
+        temperature: Int,
+        minTemp: Int,
+        maxTemp: Int,
+        weatherCode: Int,
+        isRainExpected: Boolean,
+        humidity: Int,
+        windSpeed: Double,
+        rainSummary: String = "",
+        feelsLike: Int? = null,
+        morningProgression: String = ""
     ): String {
         val rainLine = when {
             rainSummary.isNotBlank() -> rainSummary
@@ -25,15 +53,69 @@ object WeatherNarrative {
             else -> "မိုးကတော့ မရွာနိုင်ချေများပါတယ်။"
         }
 
+        val feelsLine = if (feelsLike != null && abs(feelsLike - temperature) >= 3) {
+            "လက်တွေ့ခံစားရတဲ့ အပူချိန်ကတော့ ${feelsLike}°C လောက်ရှိပါတယ်။"
+        } else ""
+
         return listOf(
-            "${location.ifBlank { "ဒီနေရာ" }} မှာ အခု ${temperature}°C လောက်ရှိနေတယ်။",
-            temperatureFeeling(temperature),
+            "${location.ifBlank { "လက်ရှိတည်နေရာ" }} မှာ အခု ${temperature}°C လောက်ရှိနေတယ်။",
+            feelsLine,
+            temperatureFeeling(feelsLike ?: temperature),
             conditionPhrase(weatherCode, temperature),
             temperatureRangeAdvice(temperature, minTemp, maxTemp),
+            morningProgression,
             windPhrase(temperature, windSpeed),
             humidityPhrase(humidity),
             rainLine
         ).filter { it.isNotBlank() }.joinToString(" ")
+    }
+
+    /**
+     * Converts structured WEATHER_DATA|... payloads into natural Burmese speech.
+     * Leaves non-structured text untouched.
+     */
+    fun formatIfStructured(raw: String): String {
+        if (!raw.startsWith("WEATHER_DATA|")) return raw
+        val parts = raw.split("|")
+        if (parts.size < 9) return raw
+        return currentDetailed(
+            location = parts.getOrNull(1).orEmpty(),
+            temperature = parts.getOrNull(2)?.toIntOrNull() ?: 0,
+            minTemp = parts.getOrNull(3)?.toIntOrNull() ?: 0,
+            maxTemp = parts.getOrNull(4)?.toIntOrNull() ?: 0,
+            weatherCode = parts.getOrNull(5)?.toIntOrNull() ?: 0,
+            isRainExpected = parts.getOrNull(6)?.toBooleanStrictOrNull() ?: false,
+            humidity = parts.getOrNull(7)?.toIntOrNull() ?: 0,
+            windSpeed = parts.getOrNull(8)?.toDoubleOrNull() ?: 0.0,
+            rainSummary = parts.getOrNull(10).orEmpty(),
+            feelsLike = parts.getOrNull(11)?.toIntOrNull(),
+            morningProgression = parts.getOrNull(12).orEmpty()
+        )
+    }
+
+    /**
+     * Summarizes morning -> afternoon -> evening temperature shift when checked in the morning.
+     */
+    fun summarizeMorningProgression(
+        hourlyTemps: List<Pair<Int, Int>>,
+        currentHour: Int
+    ): String {
+        if (currentHour !in 4..11 || hourlyTemps.isEmpty()) return ""
+        val morningTemps = hourlyTemps.filter { it.first in 6..11 }.map { it.second }
+        val afternoonTemps = hourlyTemps.filter { it.first in 12..17 }.map { it.second }
+        val eveningTemps = hourlyTemps.filter { it.first in 18..22 }.map { it.second }
+        if (morningTemps.isEmpty() || afternoonTemps.isEmpty()) return ""
+
+        val morningAvg = morningTemps.average().toInt()
+        val afternoonPeak = afternoonTemps.maxOrNull() ?: return ""
+        val eveningMin = eveningTemps.minOrNull()
+
+        return buildString {
+            append("မနက်ခင်းပိုင်း ${morningAvg}°C ဝန်းကျင်ရှိပြီး နေ့လယ်ပိုင်းမှာ ${afternoonPeak}°C အထိ ရှိနိုင်ပါတယ်။")
+            if (eveningMin != null && afternoonPeak - eveningMin >= 6) {
+                append(" ညနေပြန်ချိန် ${eveningMin}°C လောက်အထိ ပြန်အေးနိုင်လို့ အပေါ်ထပ်အင်္ကျီပါးလေး ဆောင်သွားပါ။")
+            }
+        }
     }
 
     fun dayForecast(
@@ -78,7 +160,7 @@ object WeatherNarrative {
 
     fun summarizeRainWindowsFromHourly(hourlyRainTimes: List<HourlyForecasts>, dayLabel: String): String {
         val hours = hourlyRainTimes
-            .filter { it.rainProbability >= 55 }
+            .filter { it.rainProbability >= 45 }
             .map { it.hour to it.rainProbability }
         return summarizeRainWindows(hours, dayLabel)
     }

@@ -53,7 +53,10 @@ object OfflineCommandMatcher {
         "camera" to "camera", "ကင်မရာ" to "camera", "calculator" to "calculator", "ဂဏန်းတွက်စက်" to "calculator",
         "settings" to "settings", "ဆက်တင်" to "settings", "clock" to "clock", "နာရီ" to "clock",
         "notion" to "notion", "နိုရှင်း" to "notion", "gmail" to "gmail", "maps" to "maps",
-        "ပြက္ခဒိန်" to "calendar", "calendar" to "calendar", "gallery" to "gallery", "music" to "music"
+        "ပြက္ခဒိန်" to "calendar", "calendar" to "calendar", "gallery" to "gallery", "music" to "music",
+        "garmin" to "garmin_connect", "garmin connect" to "garmin_connect",
+        "germin" to "garmin_connect", "germin connect" to "garmin_connect",
+        "ဂါမင်" to "garmin_connect", "ဂါမင်ကွန်နက်" to "garmin_connect"
     )
     private val directVolume = Regex("(?:အသံ(?:ကို)?|volume)([0-9]{1,3})(?:ရာခိုင်နှုန်း|%)?(?:ထား|လုပ်|သတ်မှတ်)?")
     private val directTimer = Regex("(?:([0-9]{1,4})(?:မိနစ်|minutes?)(?:တိုင်မာ|timer)|(?:တိုင်မာ|timer)([0-9]{1,4})(?:မိနစ်|minutes?))(?:ထား|သတ်မှတ်)?")
@@ -143,7 +146,9 @@ object OfflineCommandMatcher {
         "get_relevant_memory", "search_memory", "create_macro", "run_macro", "click_text",
         "scroll_screen", "input_text", "perform_system_action", "create_and_play_playlist",
         "set_focus_mode", "end_focus_mode", "click_at", "swipe_gesture",
-        "search_notion", "append_notion_note", "delete_notion_note"
+        "search_notion", "append_notion_note", "delete_notion_note",
+        "inspect_garmin_connect", "check_garmin_health", "garmin_health",
+        "get_body_battery", "get_stress_data", "get_health_summary", "get_morning_brief", "run_agent_goal"
     )
 
     /** Phrases (lowercase) -> (command, target?, value?) */
@@ -620,6 +625,38 @@ object OfflineCommandMatcher {
         }
 
         // Exact match first
+        // Garmin Connect Health Inspection & Coaching (precedes generic health/open phrases)
+        val hasGarminMention = normalized.contains("garmin") || normalized.contains("germin") ||
+            normalized.contains("ဂါမင်") || normalized.contains("body battery") || normalized.contains("ဘော်ဒီဘက်ထရီ")
+        if (hasGarminMention) {
+            val isPureOpenOnly = (normalized.endsWith("ဖွင့်") || normalized.endsWith("ဖွင့်ပေး") || normalized.endsWith("ဖွင့်ပါ") || normalized.startsWith("open ")) &&
+                !normalized.contains("စစ်") && !normalized.contains("ကျန်းမာ") && !normalized.contains("အကြံ") &&
+                !normalized.contains("check") && !normalized.contains("health") && !normalized.contains("body battery")
+            return if (!isPureOpenOnly) {
+                Triple("inspect_garmin_connect", "all", null)
+            } else {
+                Triple("open_app", "garmin_connect", null)
+            }
+        }
+
+        // Context-aware Weather & Morning Phone Location Weather (precedes generic "ရာသီဥတု" phrase)
+        if (normalized.contains("ရာသီဥတု") || normalized.contains("မိုးလေဝသ") ||
+            normalized.contains("မိုးရွာမလား") || normalized.contains("weather")
+        ) {
+            val weatherPeriod = when {
+                normalized.contains("သဘက်ခါ") || normalized.contains("day after tomorrow") -> "day after tomorrow"
+                normalized.contains("မနက်ဖြန်") || normalized.contains("tomorrow") -> "tomorrow"
+                normalized.contains("တပတ်") || normalized.contains("တစ်ပတ်") || normalized.contains("week") -> "week"
+                normalized.contains("မနက်ခင်း") || normalized.contains("နံနက်ခင်း") || normalized.contains("ဒီမနက်") || normalized.contains("morning") -> "morning"
+                else -> "today"
+            }
+            val asksCurrentPlace = normalized.contains("လက်ရှိ") || normalized.contains("ဖုန်းတည်နေရာ") ||
+                normalized.contains("ဒီနေရာ") || normalized.contains("current")
+            val cityMatch = if (asksCurrentPlace) null else com.example.voicebrainlive.weather.PhoneLocationResolver.matchKnownCity(normalized)
+            val cityArg = cityMatch?.let { it.third.substringBefore(" (").trim() }
+            return Triple("get_weather", cityArg, weatherPeriod)
+        }
+
         PHRASES[normalized]?.let { return it }
         
         // Then partial match (only if phrase is meaningful length >= 4 and matches on word boundaries or contained in longer sentence)

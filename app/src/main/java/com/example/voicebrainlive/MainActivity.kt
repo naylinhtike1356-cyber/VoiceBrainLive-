@@ -345,6 +345,11 @@ class MainActivity : AppCompatActivity() {
         if (!permissionManager.hasPermission(Manifest.permission.CALL_PHONE)) {
             missingPermissions += Manifest.permission.CALL_PHONE
         }
+        if (!permissionManager.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) &&
+            !permissionManager.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            missingPermissions += Manifest.permission.ACCESS_FINE_LOCATION
+            missingPermissions += Manifest.permission.ACCESS_COARSE_LOCATION
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !permissionManager.hasPermission(Manifest.permission.POST_NOTIFICATIONS)) {
             missingPermissions += Manifest.permission.POST_NOTIFICATIONS

@@ -2,6 +2,7 @@ package com.example.voicebrainlive.weather
 
 import android.content.Context
 import android.util.Log
+import java.util.Locale
 
 /**
  * Weather App Reader
@@ -33,8 +34,10 @@ class WeatherAppReader(private val context: Context) {
         private const val KEY_WIND_SPEED = "wind_speed"
         private const val KEY_TIMESTAMP = "timestamp"
         
-        // Cache validity duration (5 minutes)
-        private const val CACHE_VALID_MS = 5 * 60 * 1000L
+        // Live weather notification cache validity (15 minutes)
+        private const val CACHE_VALID_MS = 15 * 60 * 1000L
+        // Location hint validity (6 hours)
+        private const val LOCATION_HINT_VALID_MS = 6 * 60 * 60 * 1000L
     }
     
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -64,6 +67,111 @@ class WeatherAppReader(private val context: Context) {
         }
         Log.d(TAG, "Cached weather data: ${data.location} - ${data.temperature}°C")
     }
+
+    /**
+     * Parses Samsung Weather, Google Weather, and AccuWeather notifications
+     * e.g. Title: "21° Suwon-si" / Text: "Mostly sunny · High 25° Low 14°"
+     *      Title: "Seoul" / Text: "14°C · Light rain · 16° / 9°"
+     */
+    fun parseAndCacheNotification(title: String, text: String): Boolean {
+        val combined = "$title · $text".trim()
+        if (combined.isBlank()) return false
+
+        val tempMatch = Regex("""(-?\d{1,2})\s*°\s*[Cc]?""").find(combined) ?: return false
+        val currentTemp = tempMatch.groupValues[1].toIntOrNull() ?: return false
+        if (currentTemp !in -50..60) return false
+
+        // High / Low parsing: "H:25° L:14°", "High 25° Low 14°", "최고 18° 최저 9°", "25°/14°"
+        var maxTemp = currentTemp
+        var minTemp = currentTemp
+        val highLowNamed = Regex(
+            """(?:high|h|max|최고|အမြင့်ဆုံး)\s*:?\s*(-?\d{1,2})\s*°?.*?(?:low|l|min|최저|အနိမ့်ဆုံး)\s*:?\s*(-?\d{1,2})\s*°?""",
+            RegexOption.IGNORE_CASE
+        ).find(combined)
+        val slashTemps = Regex("""(-?\d{1,2})\s*°?\s*/\s*(-?\d{1,2})\s*°""").find(combined)
+        if (highLowNamed != null) {
+            val a = highLowNamed.groupValues[1].toIntOrNull()
+            val b = highLowNamed.groupValues[2].toIntOrNull()
+            if (a != null && b != null) {
+                maxTemp = maxOf(a, b)
+                minTemp = minOf(a, b)
+            }
+        } else if (slashTemps != null) {
+            val a = slashTemps.groupValues[1].toIntOrNull()
+            val b = slashTemps.groupValues[2].toIntOrNull()
+            if (a != null && b != null) {
+                maxTemp = maxOf(a, b)
+                minTemp = minOf(a, b)
+            }
+        }
+
+        val lower = combined.lowercase(Locale.ROOT)
+        val isThunder = lower.contains("thunder") || lower.contains("storm") || lower.contains("뇌우") || lower.contains("မုန်တိုင်း")
+        val isSnow = lower.contains("snow") || lower.contains("눈") || lower.contains("နှင်း")
+        val isRain = isThunder || lower.contains("rain") || lower.contains("shower") || lower.contains("drizzle") ||
+            lower.contains("비") || lower.contains("소나기") || lower.contains("မိုး")
+        val isFog = lower.contains("fog") || lower.contains("mist") || lower.contains("haze") || lower.contains("안개") || lower.contains("မြူ")
+        val isCloud = lower.contains("cloud") || lower.contains("overcast") || lower.contains("흐림") || lower.contains("구름") || lower.contains("တိမ်")
+
+        val weatherCode = when {
+            isThunder -> 95
+            isSnow -> 71
+            isRain -> 61
+            isFog -> 45
+            isCloud -> 2
+            else -> 0
+        }
+
+        val location = extractLocationName(title, text)
+        if (location.isBlank()) return false
+
+        cacheWeatherData(
+            WeatherData(
+                temperature = currentTemp,
+                minTemp = minTemp,
+                maxTemp = maxTemp,
+                weatherCode = weatherCode,
+                location = location,
+                isRainExpected = isRain
+            )
+        )
+        return true
+    }
+
+    private fun extractLocationName(title: String, text: String): String {
+        val inPattern = Regex("""\bin\s+([A-Za-z\uAC00-\uD7A3\u1000-\u109F][\w\s\-,]{1,35})""", RegexOption.IGNORE_CASE)
+            .find("$title $text")
+        if (inPattern != null) {
+            val loc = cleanLocationCandidate(inPattern.groupValues[1])
+            if (loc.isNotBlank()) return loc
+        }
+
+        val cleanedTitle = cleanLocationCandidate(title)
+        if (cleanedTitle.isNotBlank()) return cleanedTitle
+
+        return ""
+    }
+
+    private fun cleanLocationCandidate(raw: String): String {
+        val stripped = raw
+            .replace(Regex("""-?\d{1,3}\s*°\s*[CcFf]?"""), " ")
+            .replace(
+                Regex(
+                    """(?i)\b(weather|current|condition|clear|sunny|cloudy|mostly|partly|rain|rainy|showers?|drizzle|snow|thunderstorm|fog|windy|today|tomorrow|high|low|feels like)\b"""
+                ),
+                " "
+            )
+            .replace(Regex("""[·•|()]"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim(' ', ',', '-', ':')
+        return if (stripped.length in 2..40) stripped else ""
+    }
+
+    fun getLastKnownLocationName(): String? {
+        val ts = prefs.getLong(KEY_TIMESTAMP, 0L)
+        if (ts <= 0L || System.currentTimeMillis() - ts > LOCATION_HINT_VALID_MS) return null
+        return prefs.getString(KEY_LOCATION, null)?.takeIf { it.isNotBlank() }
+    }
     
     /**
      * Weather App ထဲက cached weather data ကို ဖတ်ယူခြင်း
@@ -74,12 +182,12 @@ class WeatherAppReader(private val context: Context) {
         val now = System.currentTimeMillis()
         
         // Cache expired?
-        if (now - timestamp > CACHE_VALID_MS) {
+        if (timestamp <= 0L || now - timestamp > CACHE_VALID_MS) {
             Log.d(TAG, "Weather cache expired (${(now - timestamp) / 1000}s ago)")
             return null
         }
         
-        val location = prefs.getString(KEY_LOCATION, null) ?: return null
+        val location = prefs.getString(KEY_LOCATION, null)?.takeIf { it.isNotBlank() } ?: return null
         val temperature = prefs.getInt(KEY_TEMPERATURE, 0)
         val minTemp = prefs.getInt(KEY_MIN_TEMP, 0)
         val maxTemp = prefs.getInt(KEY_MAX_TEMP, 0)

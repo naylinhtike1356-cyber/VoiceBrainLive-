@@ -139,44 +139,14 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
             if (cmd in listOf("get_battery_status", "get_wifi_status", "get_bluetooth_status")) {
                 listener?.speakResultWithTTS(result)
             } else if (cmd in listOf("get_weather", "weather")) {
-                // Weather data ကို parse လုပ်ပြီး NaturalWeatherSpeaker နဲ့ သဘာဝကျကျ ပြောမည်
+                val formattedWeather = com.example.voicebrainlive.weather.WeatherNarrative.formatIfStructured(result)
                 viewModelScope.launch(Dispatchers.Main) {
                     val weatherSpeaker = NaturalWeatherSpeaker(app)
-                    if (result.startsWith("WEATHER_DATA|")) {
-                        // Structured weather data ကို parse လုပ်မည်
-                        val parts = result.split("|")
-                        if (parts.size >= 10) {
-                            val location = parts[1]
-                            val temp = parts[2].toIntOrNull() ?: 0
-                            val minTemp = parts[3].toIntOrNull() ?: 0
-                            val maxTemp = parts[4].toIntOrNull() ?: 0
-                            val weatherCode = parts[5].toIntOrNull() ?: 0
-                            val isRainExpected = parts[6].toBoolean()
-                            val humidity = parts[7].toIntOrNull() ?: 0
-                            val windSpeed = parts[8].toDoubleOrNull() ?: 0.0
-                            val rainSummary = parts.getOrNull(10).orEmpty()
-                            
-                            weatherSpeaker.speakWeather(
-                                temperature = temp,
-                                minTemp = minTemp,
-                                maxTemp = maxTemp,
-                                weatherCode = weatherCode,
-                                location = location,
-                                isRainExpected = isRainExpected,
-                                humidity = humidity,
-                                windSpeed = windSpeed,
-                                rainSummary = rainSummary
-                            )
-                        } else {
-                            weatherSpeaker.speakSimple(result)
-                        }
-                    } else {
-                        // Non-structured data (forecast tomorrow, week, etc.)
-                        weatherSpeaker.speakSimple(result)
-                    }
+                    weatherSpeaker.speakSimple(formattedWeather)
                     kotlinx.coroutines.delay(12000)
                     weatherSpeaker.shutdown()
                 }
+                return@GeminiLiveClient formattedWeather
             }
             result
         }

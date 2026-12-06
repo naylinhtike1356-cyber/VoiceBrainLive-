@@ -62,6 +62,8 @@ import com.example.voicebrainlive.routines.AutomationApprovalQueue
 
 
 
+import com.example.voicebrainlive.weather.PhoneLocationResolver
+
 import com.example.voicebrainlive.weather.WeatherAppReader
 
 import com.example.voicebrainlive.weather.WeatherNarrative
@@ -448,342 +450,218 @@ class UtilityHandler(
 
     // ===== WEATHER =====
 
-    private fun getWeather(cityOrLocation: String?, period: String? = null): String {
-
+    private suspend fun getWeather(cityOrLocation: String?, period: String? = null): String {
         AppLog.d(WEATHER_TAG, "getWeather start | cityOrLocation=$cityOrLocation | period=$period")
 
-        
-
-        // Check if user is asking for current weather (not forecast)
-
-        val p = (period ?: "today").lowercase()
-
-        val isCurrentWeather = p !in listOf(
-
-            "tomorrow", "မနက်ဖြန်", 
-
-            "day after tomorrow", "သဘက်ခါ",
-
-            "week", "7 day", "တပတ်စာ"
-
+        val rawCity = cityOrLocation?.trim().orEmpty()
+        val rawCityLower = rawCity.lowercase(java.util.Locale.ROOT)
+        val periodKeywords = setOf(
+            "today", "tomorrow", "day after tomorrow", "week", "7 day", "7 days",
+            "morning", "this morning", "afternoon", "evening", "tonight",
+            "ဒီနေ့", "ယနေ့", "မနက်ဖြန်", "သဘက်ခါ", "တပတ်စာ", "တစ်ပတ်စာ",
+            "မနက်ခင်း", "နံနက်ခင်း", "ဒီမနက်", "မနက်ပိုင်း", "နေ့လယ်", "ညနေ", "ညပိုင်း"
+        )
+        val currentPlaceSynonyms = setOf(
+            "current", "current_location", "current location", "my location", "phone location",
+            "here", "local", "gps", "လက်ရှိ", "လက်ရှိနေရာ", "လက်ရှိတည်နေရာ", "ဖုန်းတည်နေရာ",
+            "ဒီနေရာ", "အခုနေရာ", "ဒီမှာ", "အခုရောက်နေတဲ့နေရာ"
         )
 
-        
-
-        // Try to get from Weather App first (only for current weather)
-
-        if (isCurrentWeather && cityOrLocation.isNullOrBlank()) {
-
-            val cachedWeather = weatherAppReader.getCachedWeatherData()
-
-            if (cachedWeather != null) {
-
-                AppLog.d(WEATHER_TAG, "Using cached weather data from Weather App")
-
-                val w = cachedWeather
-
-                return buildString {
-
-                    append("WEATHER_DATA|")
-
-                    append("${w.locationName}|")
-
-                    append("${w.currentTemperature}|")
-
-                    append("${w.minTemp}|")
-
-                    append("${w.maxTemp}|")
-
-                    append("${w.currentWeatherCode}|")
-
-                    append("${w.isRainExpected}|")
-
-                    append("${w.humidity}|")
-
-                    append("${w.windSpeed}|")
-
-                    append("${w.currentDescription}|")
-
-                    append(WeatherNarrative.summarizeRainWindowsFromHourly(w.hourlyRainTimes, "ဒီနေ့"))
-
-                }
-
-            }
-
-            Log.d(WEATHER_TAG, "No cached weather data, will fetch from API")
-
+        val cityLooksLikePeriod = rawCityLower in periodKeywords ||
+            (rawCity.isNotBlank() && extractSpecificHour(rawCityLower) != null && PhoneLocationResolver.matchKnownCity(rawCity) == null)
+        val effectivePeriod = when {
+            !period.isNullOrBlank() -> period.trim()
+            cityLooksLikePeriod -> rawCity
+            else -> "today"
+        }
+        val effectiveCity = when {
+            rawCity.isBlank() || cityLooksLikePeriod || rawCityLower in currentPlaceSynonyms -> null
+            else -> rawCity
         }
 
-        
-
-        val locationData: Triple<Double, Double, String>
-
-        
-
-        if (cityOrLocation.isNullOrBlank()) {
-
-            // Use GPS - simplified for handler
-
-            locationData = Triple(37.57, 126.98, "Seoul (fallback)")
-
-        } else {
-
-            locationData = getLocationFromCity(cityOrLocation)
-
-        }
-
-        
-
-        val lat = locationData.first
-
-        val lon = locationData.second
-
-        val locationName = locationData.third
-
-        val timezone = getTimezoneForLocation(lat, lon)
-
-        
-
-        // Check for specific time queries like "မနက် ၉ နာရီ", "ညနေ ၃ နာရီ"
-
+        val p = effectivePeriod.lowercase(java.util.Locale.ROOT)
         val specificHour = extractSpecificHour(p)
 
-        
+        val resolvedLocation = if (effectiveCity == null) {
+            PhoneLocationResolver.resolveCurrentLocation(context, httpClient)
+        } else {
+            PhoneLocationResolver.resolveCityLocation(effectiveCity, httpClient)
+        }
+
+        val lat = resolvedLocation.lat
+        val lon = resolvedLocation.lon
+        val locationName = resolvedLocation.locationName
+        val timezone = "auto"
 
         val url = when {
-
             p.contains("day after tomorrow") || p.contains("သဘက်ခါ") ->
-
                 "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=weather_code,temperature_2m,precipitation_probability&timezone=$timezone&forecast_days=3"
-
-            p.contains("tomorrow") || p.contains("မနက်ဖြန်") -> 
-
+            p.contains("tomorrow") || p.contains("မနက်ဖြန်") ->
                 "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=weather_code,temperature_2m,precipitation_probability&timezone=$timezone&forecast_days=2"
-
-            p.contains("week") || p.contains("7 day") || p.contains("တပတ်စာ") -> 
-
+            p.contains("week") || p.contains("7 day") || p.contains("တပတ်စာ") || p.contains("တစ်ပတ်စာ") ->
                 "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=$timezone&forecast_days=7"
-
             else ->
-
-                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation&hourly=weather_code,precipitation_probability,temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=$timezone&forecast_days=1"
-
+                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation&hourly=weather_code,precipitation_probability,temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=$timezone&forecast_days=1"
         }
-
-        
 
         return try {
-
             val request = Request.Builder().url(url).build()
-
             val response = httpClient.newCall(request).execute()
 
-            
-
             when {
-
-                !response.isSuccessful -> "ရာသီဥတု မရပါ။ ဆာဗာ အမှား (${response.code})။"
-
-                response.body == null -> "ရာသီဥတု မရပါ။ ဒေတာ မရှိပါ။"
-
+                !response.isSuccessful -> fallbackCachedWeatherOrError("ရာသီဥတု မရပါ။ ဆာဗာ အမှား (${response.code})။", effectiveCity == null)
+                response.body == null -> fallbackCachedWeatherOrError("ရာသီဥတု မရပါ။ ဒေတာ မရှိပါ။", effectiveCity == null)
                 else -> {
-
                     val body = response.body!!.string()
-
                     val json = JSONObject(body)
-
-                    val pType = (period ?: "today").lowercase()
-
-                    
+                    val pType = p
 
                     // Handle specific hour query
-
                     if (specificHour != null) {
-
                         return getWeatherForSpecificHour(json, locationName, specificHour, pType)
-
                     }
-
-                    
 
                     if (pType.contains("day after tomorrow") || pType.contains("သဘက်ခါ")) {
-
                         val daily = json.optJSONObject("daily") ?: return "သဘက်ခါအတွက် ဒေတာ မရှိပါ။"
-
                         val maxArr = daily.optJSONArray("temperature_2m_max")
-
                         val minArr = daily.optJSONArray("temperature_2m_min")
-
                         val codeArr = daily.optJSONArray("weather_code")
-
                         if (minArr == null || minArr.length() < 3) return "Weather data unavailable."
-
                         if (maxArr == null || maxArr.length() < 3) return "သဘက်ခါအတွက် အသေးစိတ် မသိရပါ။"
-
                         val tMax = maxArr.optDouble(2, 0.0)
-
-                        val tMin = minArr?.optDouble(2, 0.0) ?: 0.0
-
+                        val tMin = minArr.optDouble(2, 0.0)
                         val code = codeArr?.optInt(2, 0) ?: 0
-
                         val rainTiming = getRainWindowInfo(json, dayOffset = 48, dayLabel = "သဘက်ခါ")
-
-                        return WeatherNarrative.dayForecast(
-
+                        WeatherNarrative.dayForecast(
                             location = locationName,
-
                             dayLabel = "သဘက်ခါ",
-
                             minTemp = tMin.toInt(),
-
                             maxTemp = tMax.toInt(),
-
                             weatherCode = code,
-
                             rainSummary = rainTiming
-
                         )
-
-                        "$locationName မှာ သဘက်ခါ ရာသီဥတုက ${weatherCodeToDesc(code)} ဖြစ်ပြီး၊ အမြင့်ဆုံး ${tMax.toInt()}°C နဲ့ အနိမ့်ဆုံး ${tMin.toInt()}°C ရှိပါမယ်။"
-
                     } else if (pType.contains("tomorrow") || pType.contains("မနက်ဖြန်")) {
-
                         val daily = json.optJSONObject("daily") ?: return "မနက်ဖြန်အတွက် ဒေတာ မရှိပါ။"
-
                         val maxArr = daily.optJSONArray("temperature_2m_max")
-
                         val minArr = daily.optJSONArray("temperature_2m_min")
-
                         val codeArr = daily.optJSONArray("weather_code")
-
                         if (maxArr == null || maxArr.length() < 2) return "မနက်ဖြန်အတွက် အသေးစိတ် မသိရပါ။"
-
                         val tMax = maxArr.optDouble(1, 0.0)
-
                         val tMin = minArr?.optDouble(1, 0.0) ?: 0.0
-
                         val code = codeArr?.optInt(1, 0) ?: 0
-
                         val rainTiming = getRainWindowInfo(json, dayOffset = 24, dayLabel = "မနက်ဖြန်")
-
-                        return WeatherNarrative.dayForecast(
-
+                        WeatherNarrative.dayForecast(
                             location = locationName,
-
                             dayLabel = "မနက်ဖြန်",
-
                             minTemp = tMin.toInt(),
-
                             maxTemp = tMax.toInt(),
-
                             weatherCode = code,
-
                             rainSummary = rainTiming
-
                         )
-
-
-
-                        "$locationName မှာ မနက်ဖြန် ရာသီဥတုက ${weatherCodeToDesc(code)} ဖြစ်ပြီး၊ အမြင့်ဆုံး ${tMax.toInt()}°C နဲ့ အနိမ့်ဆုံး ${tMin.toInt()}°C ရှိပါမယ်။$rainTiming"
-
-                    } else if (pType.contains("week") || pType.contains("တပတ်စာ")) {
-
+                    } else if (pType.contains("week") || pType.contains("7 day") || pType.contains("တပတ်စာ") || pType.contains("တစ်ပတ်စာ")) {
                         val daily = json.optJSONObject("daily") ?: return "တစ်ပတ်စာ ဒေတာ မရှိပါ။"
-
                         val codeArr = daily.optJSONArray("weather_code") ?: return "ဒေတာ မပြည့်စုံပါ။"
-
                         val maxArr = daily.optJSONArray("temperature_2m_max")
-
                         val minArr = daily.optJSONArray("temperature_2m_min")
-
                         val times = daily.optJSONArray("time")
-
                         val sb = StringBuilder("$locationName မှာ နောက်တစ်ပတ်စာ ရာသီဥတု ပြောပြပါမယ်။ ")
-
                         val count = codeArr.length().coerceAtMost(7)
-
                         for (i in 0 until count) {
-
-                            val dayName = when(i) {
-
+                            val dayName = when (i) {
                                 0 -> "ဒီနေ့"; 1 -> "မနက်ဖြန်"; 2 -> "သဘက်ခါ"
-
                                 else -> times?.optString(i)?.split("-")?.lastOrNull()?.let { "$it ရက်နေ့" } ?: "နောက် ${i} ရက်နေ့"
-
                             }
-
                             sb.append("$dayName မှာ ${weatherCodeToDesc(codeArr.optInt(i, 0))}၊ ${minArr?.optDouble(i, 0.0)?.toInt()} မှ ${maxArr?.optDouble(i, 0.0)?.toInt()}°C။ ")
-
                         }
-
                         sb.toString()
-
                     } else {
-
                         val current = json.optJSONObject("current") ?: return "ရာသီဥတု မရပါ။"
-
                         val tempC = current.optDouble("temperature_2m", 0.0)
-
+                        val apparentC = current.optDouble("apparent_temperature", tempC)
                         val humidity = current.optInt("relative_humidity_2m", 0)
-
                         val wind = current.optDouble("wind_speed_10m", 0.0)
-
-                        val desc = weatherCodeToDesc(current.optInt("weather_code", 0))
-
-                        val minTemp = json.optJSONObject("daily")?.optJSONArray("temperature_2m_min")?.optDouble(0, 0.0)?.toInt() ?: 0
-
-                        val maxTemp = json.optJSONObject("daily")?.optJSONArray("temperature_2m_max")?.optDouble(0, 0.0)?.toInt() ?: 0
-
                         val weatherCode = current.optInt("weather_code", 0)
+                        val desc = weatherCodeToDesc(weatherCode)
+                        val dailyObj = json.optJSONObject("daily")
+                        val minTemp = dailyObj?.optJSONArray("temperature_2m_min")?.optDouble(0, 0.0)?.toInt() ?: 0
+                        val maxTemp = dailyObj?.optJSONArray("temperature_2m_max")?.optDouble(0, 0.0)?.toInt() ?: 0
+                        val dailyCode = dailyObj?.optJSONArray("weather_code")?.optInt(0, weatherCode) ?: weatherCode
+                        val dailyRainProbMax = dailyObj?.optJSONArray("precipitation_probability_max")?.optInt(0, 0) ?: 0
 
-                        val isRainExpected = (weatherCode in 51..67 || weatherCode in 80..82 || weatherCode in 95..99)
+                        val rainSummary = getRainWindowInfo(json, dayOffset = 0, dayLabel = "ဒီနေ့", threshold = 45)
+                        val isRainExpected = (weatherCode in 51..67 || weatherCode in 80..82 || weatherCode in 95..99) ||
+                            (dailyCode in 51..67 || dailyCode in 80..82 || dailyCode in 95..99) ||
+                            dailyRainProbMax >= 45 || rainSummary.isNotBlank()
 
-                        val rainSummary = getRainWindowInfo(json, dayOffset = 0, dayLabel = "ဒီနေ့")
-
-                        
-
-                        // Return structured data for NaturalWeatherSpeaker
+                        val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                        val morningHintRequested = pType.contains("morning") || pType.contains("မနက်") || pType.contains("နံနက်")
+                        val morningProgression = extractMorningProgression(
+                            json = json,
+                            currentHour = if (morningHintRequested && currentHour !in 4..11) 7 else currentHour
+                        )
 
                         buildString {
-
                             append("WEATHER_DATA|")
-
                             append("$locationName|")
-
                             append("${tempC.toInt()}|")
-
                             append("$minTemp|")
-
                             append("$maxTemp|")
-
                             append("$weatherCode|")
-
                             append("$isRainExpected|")
-
                             append("$humidity|")
-
                             append("$wind|")
-
                             append("$desc|")
-
-                            append(rainSummary)
-
+                            append("$rainSummary|")
+                            append("${apparentC.toInt()}|")
+                            append(morningProgression)
                         }
-
                     }
-
                 }
-
             }
-
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-
             Log.e(WEATHER_TAG, "Weather error: ${e.message}", e)
-
-            "ရာသီဥတု မရပါ။ (${e.javaClass.simpleName}: ${e.message})"
-
+            fallbackCachedWeatherOrError("ရာသီဥတု မရပါ။ (${e.javaClass.simpleName}: ${e.message})", effectiveCity == null)
         }
+    }
 
+    private fun fallbackCachedWeatherOrError(errorMsg: String, allowCache: Boolean): String {
+        if (allowCache) {
+            val w = weatherAppReader.getCachedWeatherData()
+            if (w != null) {
+                return buildString {
+                    append("WEATHER_DATA|")
+                    append("${w.locationName}|")
+                    append("${w.currentTemperature}|")
+                    append("${w.minTemp}|")
+                    append("${w.maxTemp}|")
+                    append("${w.currentWeatherCode}|")
+                    append("${w.isRainExpected}|")
+                    append("${w.humidity}|")
+                    append("${w.windSpeed}|")
+                    append("${w.currentDescription}|")
+                    append(WeatherNarrative.summarizeRainWindowsFromHourly(w.hourlyRainTimes, "ဒီနေ့"))
+                }
+            }
+        }
+        return errorMsg
+    }
+
+    private fun extractMorningProgression(json: JSONObject, currentHour: Int): String {
+        if (currentHour !in 4..11) return ""
+        val hourly = json.optJSONObject("hourly") ?: return ""
+        val times = hourly.optJSONArray("time") ?: return ""
+        val temps = hourly.optJSONArray("temperature_2m") ?: return ""
+        val pairs = mutableListOf<Pair<Int, Int>>()
+        val limit = minOf(24, times.length(), temps.length())
+        for (i in 0 until limit) {
+            val h = times.optString(i, "").split("T").getOrNull(1)?.split(":")?.getOrNull(0)?.toIntOrNull()
+            if (h != null) {
+                pairs += h to temps.optDouble(i, 0.0).toInt()
+            }
+        }
+        return WeatherNarrative.summarizeMorningProgression(pairs, currentHour)
     }
 
     
@@ -962,7 +840,7 @@ class UtilityHandler(
 
      */
 
-    private fun getRainWindowInfo(json: JSONObject, dayOffset: Int, dayLabel: String): String {
+    private fun getRainWindowInfo(json: JSONObject, dayOffset: Int, dayLabel: String, threshold: Int = 55): String {
 
         val hourly = json.optJSONObject("hourly") ?: return ""
 
@@ -982,7 +860,7 @@ class UtilityHandler(
 
             val rainProb = rainArr.optInt(i, 0)
 
-            if (rainProb >= 55) {
+            if (rainProb >= threshold) {
 
                 val hour = times.optString(i, "")
 

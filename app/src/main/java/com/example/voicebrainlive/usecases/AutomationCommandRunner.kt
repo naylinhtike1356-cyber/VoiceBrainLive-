@@ -138,10 +138,13 @@ class AutomationCommandRunner(private val context: Context) {
                     ""
                 }
                 "weather", "get_weather" -> {
-                    formatResult(executor.executeAsync("get_weather", null, null))
+                    formatResult(executor.executeAsync("get_weather", null, "morning"))
                 }
                 "health", "routine_health", "get_health_summary" -> {
                     formatResult(executor.executeAsync("get_health_summary", "all", null))
+                }
+                "garmin_health", "inspect_garmin_connect", "check_garmin_health" -> {
+                    formatResult(executor.executeAsync("inspect_garmin_connect", "all", null))
                 }
                 "reminder" -> {
                     val match = OfflineCommandMatcher.match(message)
@@ -204,19 +207,6 @@ class AutomationCommandRunner(private val context: Context) {
     }
 
     private fun formatResult(result: String): String {
-        if (!result.startsWith("WEATHER_DATA|")) return result
-        val parts = result.split("|")
-        if (parts.size < 9) return result
-        return WeatherNarrative.current(
-            location = parts.getOrNull(1).orEmpty(),
-            temperature = parts.getOrNull(2)?.toIntOrNull() ?: 0,
-            minTemp = parts.getOrNull(3)?.toIntOrNull() ?: 0,
-            maxTemp = parts.getOrNull(4)?.toIntOrNull() ?: 0,
-            weatherCode = parts.getOrNull(5)?.toIntOrNull() ?: 0,
-            isRainExpected = parts.getOrNull(6)?.toBooleanStrictOrNull() ?: false,
-            humidity = parts.getOrNull(7)?.toIntOrNull() ?: 0,
-            windSpeed = parts.getOrNull(8)?.toDoubleOrNull() ?: 0.0,
-            rainSummary = parts.getOrNull(10).orEmpty()
-        )
+        return WeatherNarrative.formatIfStructured(result)
     }
 }

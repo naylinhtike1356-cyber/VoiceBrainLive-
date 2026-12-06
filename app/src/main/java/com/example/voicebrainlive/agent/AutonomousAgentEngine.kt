@@ -1,5 +1,8 @@
 package com.example.voicebrainlive.agent
 
+import com.example.voicebrainlive.health.GarminHealthInspector
+import com.example.voicebrainlive.health.HealthAdviceEngine
+import com.example.voicebrainlive.weather.WeatherNarrative
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -160,7 +163,7 @@ class AutonomousAgentEngine(
 
     suspend fun runMorningBrief(goalLabel: String = "Morning Executive Brief"): AgentOutcome {
         val steps = listOf(
-            PlannedStep("Checking Weather", "get_weather", value = "today", optional = true),
+            PlannedStep("Checking Weather", "get_weather", value = "morning", optional = true),
             PlannedStep("Reading Today's Calendar", "get_calendar_events", value = "today", optional = true),
             PlannedStep("Checking Pending Reminders", "list_reminders", optional = true),
             PlannedStep("Reading Health Summary", "get_health_summary", optional = true)
@@ -174,7 +177,33 @@ class AutonomousAgentEngine(
             PlannedStep("Reading Garmin Health Screen", "read_screen_contents", optional = true),
             PlannedStep("Checking Health Connect Summary", "get_health_summary", optional = true)
         )
-        return executePlan(goalLabel, steps, aggregateBrief = true)
+        val baseOutcome = executePlan(goalLabel, steps, aggregateBrief = true)
+        if (!baseOutcome.success) return baseOutcome
+
+        // Enrich summary with parsed Garmin screen metrics & Burmese health coaching if not already included
+        val screenOutput = baseOutcome.stepOutputs.getOrNull(1).orEmpty()
+        val parsed = GarminHealthInspector.parseScreenText(screenOutput)
+        if (parsed.hasAnyMetric && !baseOutcome.summary.contains("အကြံပြုချက်")) {
+            val advice = HealthAdviceEngine.generateGarminAwareAdvice(
+                sleepHours = parsed.sleepHours ?: 0.0,
+                steps = parsed.steps ?: 0,
+                activeCalories = parsed.activeCalories ?: 0,
+                workoutMinutes = parsed.workoutMinutes ?: 0,
+                avgHeartRate = parsed.heartRate ?: parsed.restingHeartRate ?: 0,
+                bodyBattery = parsed.bodyBattery ?: 0,
+                stressScore = parsed.stressScore ?: 0,
+                sleepScore = parsed.sleepScore ?: 0,
+                restingHeartRate = parsed.restingHeartRate ?: 0,
+                hrvStatus = parsed.hrvStatus.orEmpty(),
+                spo2 = parsed.spo2 ?: 0
+            )
+            val enriched = "${baseOutcome.summary}\n\n💡 [Garmin ကျန်းမာရေး အကြံပြုချက်]:\n• $advice"
+            if (publishProgress) {
+                AgentProgressBus.finish(AgentProgressBus.AgentPhase.COMPLETED, enriched)
+            }
+            return baseOutcome.copy(summary = enriched)
+        }
+        return baseOutcome
     }
 
     suspend fun runResearchToNotion(topicQuery: String): AgentOutcome {
@@ -317,7 +346,8 @@ class AutonomousAgentEngine(
                     AgentProgressBus.updateStep(idx, AgentProgressBus.StepStatus.RUNNING)
                 }
 
-                val raw = executeTool(step.commandType, step.target, step.value).orEmpty()
+                val rawResult = executeTool(step.commandType, step.target, step.value).orEmpty()
+                val raw = WeatherNarrative.formatIfStructured(rawResult)
                 val blocked = isApprovalOrBlocked(raw)
                 val failed = !blocked && isBlockedOrFailed(raw)
 
@@ -341,7 +371,7 @@ class AutonomousAgentEngine(
 
                 if (raw.isNotBlank()) {
                     outputs += raw
-                    summaryLines += "• ${step.title}: ${raw.take(220)}"
+                    summaryLines += "• ${step.title}: ${raw.take(360)}"
                 } else {
                     allOk = allOk && step.optional
                 }
@@ -355,7 +385,10 @@ class AutonomousAgentEngine(
                 }
 
                 if (stepDelayMillis > 0 && idx < bounded.lastIndex) {
-                    delay(stepDelayMillis)
+                    val isGarminLaunch = step.commandType.equals("open_app", ignoreCase = true) &&
+                        (step.target?.contains("garmin", ignoreCase = true) == true ||
+                            step.target?.contains("germin", ignoreCase = true) == true)
+                    delay(if (isGarminLaunch) 2_400L else stepDelayMillis)
                 }
             }
 
@@ -427,7 +460,10 @@ class AutonomousAgentEngine(
 
     private fun isGarminHealthGoal(lower: String): Boolean =
         lower.contains("garmin") ||
+            lower.contains("germin") ||
             lower.contains("ဂါမင်") ||
+            lower.contains("body battery") ||
+            lower.contains("ဘော်ဒီဘက်ထရီ") ||
             (lower.contains("health") && lower.contains("open")) ||
             (lower.contains("ကျန်းမာရေး") && (lower.contains("ဖွင့်") || lower.contains("စစ်")))
 

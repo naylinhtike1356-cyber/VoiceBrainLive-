@@ -240,8 +240,12 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
                 val goal = text.substringAfter(':').trim()
                 if (goal.isBlank()) null else executor.executeAsync("run_agent_goal", goal, null)
             }
-            lower == "မနက်ခင်း အစီအစဉ် ပြောပြပေး" || lower == "morning brief" ->
+            lower == "မနက်ခင်း အစီအစဉ် ပြောပြပေး" || lower == "morning brief" || lower == "မနက်ခင်း အစီအစဉ်" ->
                 executor.executeAsync("get_morning_brief", text, null)
+            lower == "garmin connect စစ်ပြီး ကျန်းမာရေး အကြံပေးပါ" ||
+                ((lower.contains("garmin") || lower.contains("germin") || lower.contains("ဂါမင်")) &&
+                    (lower.contains("စစ်") || lower.contains("ကျန်းမာ") || lower.contains("အကြံ") || lower.contains("health"))) ->
+                executor.executeAsync("inspect_garmin_connect", "all", null)
             lower == "ai technology news ရှာပြီး notion ထဲ သိမ်းပေး" ->
                 executor.executeAsync("research_to_notion", "AI technology news", null)
             else -> null
@@ -273,20 +277,7 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
 
     private fun formatLocalCommandResult(result: String): String {
         if (result.startsWith("WEATHER_DATA|")) {
-            val parts = result.split("|")
-            if (parts.size >= 9) {
-                return WeatherNarrative.current(
-                    location = parts.getOrNull(1).orEmpty(),
-                    temperature = parts.getOrNull(2)?.toIntOrNull() ?: 0,
-                    minTemp = parts.getOrNull(3)?.toIntOrNull() ?: 0,
-                    maxTemp = parts.getOrNull(4)?.toIntOrNull() ?: 0,
-                    weatherCode = parts.getOrNull(5)?.toIntOrNull() ?: 0,
-                    isRainExpected = parts.getOrNull(6)?.toBooleanStrictOrNull() ?: false,
-                    humidity = parts.getOrNull(7)?.toIntOrNull() ?: 0,
-                    windSpeed = parts.getOrNull(8)?.toDoubleOrNull() ?: 0.0,
-                    rainSummary = parts.getOrNull(10).orEmpty()
-                )
-            }
+            return WeatherNarrative.formatIfStructured(result)
         }
         return com.example.voicebrainlive.commands.CommandResultFormatter.format(result)
     }
@@ -353,7 +344,8 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
 
         geminiClient = GeminiLiveClient(apiKey, model = geminiModel, voice = voice, systemInstructionExtra = systemExtra, automationContext = app) { cmd, target, value ->
             _uiState.update { AssistantState.Processing }
-            val result = phoneExecutor.executeAsync(cmd, target, value)
+            val rawResult = phoneExecutor.executeAsync(cmd, target, value)
+            val result = WeatherNarrative.formatIfStructured(rawResult)
             
             if (cmd in listOf("get_battery_status", "get_wifi_status", "get_bluetooth_status")) {
                 listener?.onSpeakOfflineResponse(result)

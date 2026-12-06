@@ -201,7 +201,15 @@ class PhoneCommandExecutor(private val context: Context) {
             // v2.2 Smart Home
             "google_home" to "com.google.android.apps.chromecast.app",
             "googlehome" to "com.google.android.apps.chromecast.app",
-            "smart_home" to "com.google.android.apps.chromecast.app"
+            "smart_home" to "com.google.android.apps.chromecast.app",
+            // Health & Wearables
+            "garmin" to "com.garmin.android.apps.connectmobile",
+            "garmin_connect" to "com.garmin.android.apps.connectmobile",
+            "germin" to "com.garmin.android.apps.connectmobile",
+            "germin_connect" to "com.garmin.android.apps.connectmobile",
+            "ဂါမင်" to "com.garmin.android.apps.connectmobile",
+            "ဂါမင်ကွန်နက်" to "com.garmin.android.apps.connectmobile",
+            "samsung_health" to "com.sec.android.app.shealth"
         )
         
         private val APP_PACKAGE_ALTERNATIVES = mapOf(
@@ -549,11 +557,12 @@ class PhoneCommandExecutor(private val context: Context) {
             hour in 18..21 -> "ညနေ"
             else -> "ညခင်း"
         }
-        val weather = toolRegistry.executeCommandAsync("get_weather", null, null) ?: ""
+        val rawWeather = toolRegistry.executeCommandAsync("get_weather", null, null) ?: ""
+        val weather = com.example.voicebrainlive.weather.WeatherNarrative.formatIfStructured(rawWeather)
         val schedule = getScheduleToday()
         val sb = StringBuilder("အချိန်: $timeOfDay. ")
         if (weather.isNotBlank() && !weather.contains("မရပါ") && !weather.contains("error", ignoreCase = true)) {
-            sb.append("ရာသီဥတု: ").append(weather.take(180)).append(". ")
+            sb.append("ရာသီဥတု: ").append(weather.take(260)).append(" ")
         }
         if (schedule.isNotBlank() && !schedule.contains("No events") && !schedule.contains("Could not")) {
             sb.append("ယနေ့: ").append(schedule.take(180)).append(". ")

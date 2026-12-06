@@ -195,13 +195,21 @@ class AutomationActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 Toast.makeText(this@AutomationActivity, "🌅 မနက်ခင်း မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
                 val runner = AutomationCommandRunner(this@AutomationActivity)
-                val res = runner.run(
+                val weatherRes = runner.run(
                     type = "weather",
                     message = "မနက်ခင်း ရာသီဥတု",
                     ringerMode = "normal",
                     volumePercent = 70
                 )
-                showQuickModeResult(res)
+                val healthRes = runner.run(
+                    type = "health",
+                    message = "ကျန်းမာရေး အနှစ်ချုပ်"
+                )
+                val combined = listOf(weatherRes, healthRes)
+                    .filter { it.isNotBlank() && !it.contains("မရရှိသေးပါ") }
+                    .joinToString("\n\n")
+                    .ifBlank { weatherRes }
+                showQuickModeResult(combined)
             }
         }
     }

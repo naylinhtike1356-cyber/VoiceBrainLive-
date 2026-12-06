@@ -103,14 +103,15 @@ class ProactiveRainWorker(
         nm.notify(NOTIFICATION_ID, notification)
     }
 
-    private fun checkTomorrowRain(): TomorrowRainInfo {
+    private suspend fun checkTomorrowRain(): TomorrowRainInfo {
         return try {
-            val home = LocationTriggerStorage.getHomeLocation(applicationContext)
-            val office = LocationTriggerStorage.getOfficeLocation(applicationContext)
-            val lat = home?.lat ?: office?.lat ?: 37.57
-            val lon = home?.lng ?: office?.lng ?: 126.98
-            val timezone = if (lat in 9.0..28.0 && lon in 92.0..101.0) "Asia%2FYangon" else "Asia%2FSeoul"
-            val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&hourly=weather_code,precipitation_probability,temperature_2m&timezone=$timezone&forecast_days=2"
+            val resolved = com.example.voicebrainlive.weather.PhoneLocationResolver.resolveCurrentLocation(
+                applicationContext,
+                httpClient
+            )
+            val lat = resolved.lat
+            val lon = resolved.lon
+            val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&hourly=weather_code,precipitation_probability,temperature_2m&timezone=auto&forecast_days=2"
 
             val response = httpClient.newCall(Request.Builder().url(url).build()).execute()
             if (!response.isSuccessful || response.body == null) {

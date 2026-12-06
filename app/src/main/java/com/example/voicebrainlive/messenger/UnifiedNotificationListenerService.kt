@@ -80,9 +80,19 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
         }
 
         val isMessagingApp = pkg in MESSAGING_PKGS
-        val isHealthApp = pkg in HEALTH_PKGS || pkg.contains("shealth", ignoreCase = true) || pkg.contains("health", ignoreCase = true)
+        val isHealthApp = pkg in HEALTH_PKGS || pkg.contains("shealth", ignoreCase = true) ||
+            pkg.contains("health", ignoreCase = true) || pkg.contains("garmin", ignoreCase = true)
+        val isWeatherApp = pkg in WEATHER_PKGS || pkg.contains("weather", ignoreCase = true)
         val selectedApps = SettingsActivity.getSelectedNotificationApps(this)
         val isSelectedApp = pkg in selectedApps
+
+        if (isWeatherApp) {
+            val wTitle = extractSender(sbn)
+            val wText = extractMessageText(sbn)
+            if (wTitle.isNotBlank() || wText.isNotBlank()) {
+                com.example.voicebrainlive.weather.WeatherAppReader(this).parseAndCacheNotification(wTitle, wText)
+            }
+        }
 
         if (!isHealthApp && !isSelectedApp) return
         if (!isRealMessage(sbn)) return
@@ -103,7 +113,7 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
 
         if (isHealthApp) {
             Log.d(TAG, "Health notification received; private content omitted")
-            HealthManager.parseAndSaveFromNotification(this, title, messageText)
+            HealthManager.parseAndSaveFromNotification(this, title, messageText, pkg)
         }
 
         if (isMessagingApp) {
@@ -319,6 +329,8 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
 
         val HEALTH_PKGS = setOf(
             "com.sec.android.app.shealth",
+            "com.garmin.android.apps.connectmobile",
+            "com.garmin.connectiq",
             "androidx.health.connect.client",
             "com.google.android.apps.healthdata",
             "com.google.android.apps.fitness"

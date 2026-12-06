@@ -68,6 +68,8 @@
             <data android:mimeType="text/plain" />
         </intent>
         <package android:name="com.google.android.apps.healthdata" />
+        <package android:name="com.garmin.android.apps.connectmobile" />
+        <package android:name="com.sec.android.app.shealth" />
 
         <!-- Messenger / WhatsApp - send_messenger, send_whatsapp -->
         <package android:name="com.facebook.orca" />
