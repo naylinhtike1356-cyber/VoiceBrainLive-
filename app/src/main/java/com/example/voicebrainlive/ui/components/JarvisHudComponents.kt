@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.voicebrainlive.AssistantActivity
+import com.example.voicebrainlive.agent.AgentExecutionController
 import com.example.voicebrainlive.agent.AgentProgressBus
 import kotlin.math.cos
 import kotlin.math.sin
@@ -418,14 +419,35 @@ fun JarvisAssistantHudOverlay(
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            text = "🤖 AGENT MISSION: ${agentState.goal.take(48)}",
-                            color = Color(0xFF38BDF8),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🤖 AGENT MISSION: ${agentState.goal.take(48)}",
+                                color = Color(0xFF38BDF8),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (agentState.isRunning) {
+                                Text(
+                                    text = "🛑 ရပ်",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFFDC2626))
+                                        .clickable {
+                                            AgentExecutionController.requestStop("ခလုတ်ဖြင့် ရပ်တန့်လိုက်ပါပြီ။")
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                         agentState.steps.forEach { step ->
                             val (icon, tint) = when (step.status) {
                                 AgentProgressBus.StepStatus.DONE -> "✓" to Color(0xFF4ADE80)

@@ -26,7 +26,8 @@ object CompoundCommandExecutor {
         "dismiss_alarm", "cancel_alarm", "clear_alarm", "stop_alarm", "cancel_wake_alarm",
         "set_music_sleep_timer", "start_bedtime_music", "cancel_music_sleep_timer",
         "set_ringer_silent", "silent_mode", "set_ringer_normal", "normal_mode",
-        "set_ringer_vibrate", "vibrate_mode", "play_music", "play_spotify"
+        "set_ringer_vibrate", "vibrate_mode", "play_music", "play_spotify",
+        "turn_on_wifi", "turn_off_wifi", "turn_on_bluetooth", "turn_off_bluetooth"
     )
 
     // Conjunctions splitting compound actions (both formal ပြီး and informal ပီး)

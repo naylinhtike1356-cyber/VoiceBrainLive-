@@ -18,8 +18,13 @@ object OfflineCommandMatcher {
         Regex("အသံ(?:ကို)?ပြန်ဖွင့်") to "unmute",
         Regex("(?:သီချင်း|သီးချင်း)(?:ကို)?(?:လေး)?(?:ဖွင့်|ဆက်ဖွင့်|ပြန်ဖွင့်)") to "media_play",
         Regex("(?:သီချင်း|သီးချင်း)(?:ကို)?(?:ခဏ|ခေတ္တ)?(?:ရပ်|ပိတ်|နား)") to "media_pause",
-        Regex("(?:သီချင်း)?နောက်တစ်ပုဒ်(?:ဖွင့်|ပြောင်း)?") to "media_next",
-        Regex("(?:သီချင်း)?ရှေ့တစ်ပုဒ်(?:ဖွင့်|ပြောင်း)?") to "media_previous",
+        Regex("(?:သီချင်း|သီးချင်း)?နောက်တစ်ပုဒ်(?:ဖွင့်|ပြောင်း|ကျော်)?") to "media_next",
+        Regex("(?:သီချင်း|သီးချင်း)?ရှေ့တစ်ပုဒ်(?:ဖွင့်|ပြောင်း)?") to "media_previous",
+        Regex("(?:သီချင်း|သီးချင်း)(?:ကို)?(?:လုံးဝ|အပြီး)(?:ပိတ်|ရပ်)") to "media_stop",
+        Regex("(?:ဝိုင်ဖိုင်|wifi)(?:ကို)?(?:လေး)?(?:ဖွင့်|ထား)") to "turn_on_wifi",
+        Regex("(?:ဝိုင်ဖိုင်|wifi)(?:ကို)?(?:လေး)?ပိတ်") to "turn_off_wifi",
+        Regex("(?:ဘလူးတုသ်|ဘလူးတု|bluetooth)(?:ကို)?(?:လေး)?(?:ဖွင့်|ထား)") to "turn_on_bluetooth",
+        Regex("(?:ဘလူးတုသ်|ဘလူးတု|bluetooth)(?:ကို)?(?:လေး)?ပိတ်") to "turn_off_bluetooth",
         Regex("(?:နှိုးစက်|နိုးစက်)(?:ကို)?(?:ခဏ)?(?:ပိတ်|ရပ်|ဖျက်|ပယ်ဖျက်|ဖျက်သိမ်း)") to "stop_wake_alarm",
         Regex("(?:စိုင်းလန့်|ဆိုင်းလန့်|အသံတိတ်)(?:မုဒ်)?(?:လုပ်|ထား|ဖွင့်)?") to "set_ringer_silent",
         Regex("(?:တုန်ခါမှု|ဗိုက်ဘရိတ်)(?:မုဒ်)?(?:လုပ်|ထား|ဖွင့်)?") to "set_ringer_vibrate",
@@ -51,19 +56,21 @@ object OfflineCommandMatcher {
         "messenger" to "messenger", "မက်ဆင်ဂျာ" to "messenger", "viber" to "viber", "ဗိုက်ဘာ" to "viber",
         "whatsapp" to "whatsapp", "chrome" to "chrome", "ခရုမ်း" to "chrome", "browser" to "browser",
         "camera" to "camera", "ကင်မရာ" to "camera", "calculator" to "calculator", "ဂဏန်းတွက်စက်" to "calculator",
-        "settings" to "settings", "ဆက်တင်" to "settings", "clock" to "clock", "နာရီ" to "clock",
-        "notion" to "notion", "နိုရှင်း" to "notion", "gmail" to "gmail", "maps" to "maps",
+        "settings" to "settings", "ဆက်တင်" to "settings", "ဆက်တင်း" to "settings", "clock" to "clock", "နာရီ" to "clock",
+        "notion" to "notion", "နိုရှင်း" to "notion", "နိုးရှင်း" to "notion", "gmail" to "gmail", "maps" to "maps",
         "ပြက္ခဒိန်" to "calendar", "calendar" to "calendar", "gallery" to "gallery", "music" to "music",
         "garmin" to "garmin_connect", "garmin connect" to "garmin_connect",
         "germin" to "garmin_connect", "germin connect" to "garmin_connect",
-        "ဂါမင်" to "garmin_connect", "ဂါမင်ကွန်နက်" to "garmin_connect"
+        "ဂါမင်" to "garmin_connect", "ဂျာမင်" to "garmin_connect", "ဂါမင်ကွန်နက်" to "garmin_connect"
     )
     private val directVolume = Regex("(?:အသံ(?:ကို)?|volume)([0-9]{1,3})(?:ရာခိုင်နှုန်း|%)?(?:ထား|လုပ်|သတ်မှတ်)?")
     private val directTimer = Regex("(?:([0-9]{1,4})(?:မိနစ်|minutes?)(?:တိုင်မာ|timer)|(?:တိုင်မာ|timer)([0-9]{1,4})(?:မိနစ်|minutes?))(?:ထား|သတ်မှတ်)?")
+    private val directScreenRead = Regex("(?:စကရင်|စခရင်|ဖန်သားပြင်)\\s*(?:ကို|ပေါ်မှာ|ပေါ်ရှိ)?\\s*(?:ဖတ်|ကြည့်|ကြည့်|ပြပေး)(?:\\s*ပေး)?(?:\\s*ပါ)?")
+    private val directScreenClick = Regex("(?:စကရင်|စခရင်|ဖန်သားပြင်)\\s*(?:ပေါ်က|ပေါ်ရှိ|ပေါ်မှာ)\\s*(.+?)\\s*(?:ကို)?\\s*(?:နှိပ်|ကလစ်)(?:\\s*ပေး)?(?:\\s*ပါ)?")
     private val directAlarm = Regex("(?:(မနက်ဖြန်|သဘက်ခါ|ဒီနေ့|ယနေ့|tomorrow))?(?:(တနင်္လာ|အင်္ဂါ|ဗုဒ္ဓဟူး|ကြာသပတေး|သောကြာ|စနေ|တနင်္ဂနွေ)(?:နေ့)?)?(?:(?:နှိုးစက်|နိုးစက်)(?:ကို)?)?(?:(မနက်|နံနက်|နေ့လယ်|ညနေ|ည))?([0-9]{1,2})(?:နာရီ(?:([0-9]{1,2})(?:မိနစ်|မီနစ်)?|(ခွဲ))?|:([0-9]{2}))(?:မှာ|အတွက်)?(?:နူးနူးညံ့ညံ့)?(?:အိပ်ရာထဖို့)?(?:နှိုးစက်|နိုးစက်|အလားမ်|နှိုး)?(?:ထား|သတ်မှတ်|ပြောင်း|ပြင်|ချိန်)?")
     private val directRelativeAlarm = Regex("(?:နောက်|in\\s+)?([0-9]{1,3})\\s*(?:မိနစ်|မီနစ်|minutes?)(?:ကြာရင်)?(?:မှာ)?(?:နှိုးစက်|နိုးစက်|အလားမ်)(?:ထား|သတ်မှတ်|ချိန်)?")
     private val explicitOpen = Regex("(?:open(?: app)?|launch) (.+)")
-    private val forbiddenDirect = Regex("(?:[?？\"“”'‘’]|မဖွင့်|မပိတ်|မလုပ်|မတိုး|မလျှော့|မလျော့|မရပ်|မထား|ဘယ်လို|လား|ရင်|ပြီးတော့|ပြီးရင်|ပြီးလျှင်|နောက်မှ|နေ့တိုင်း|အချိန်သတ်မှတ်|နှင့်|နဲ့|၊|;|\\n|\\r|\\b(?:not|don't|do not|if|when|then|and|daily|later)\\b)")
+    private val forbiddenDirect = Regex("(?:[?？\"“”'‘’]|မဖွင့်|မပိတ်|မလုပ်|မတိုး|မလျှော့|မလျော့|မရပ်|မထား|ဘယ်လို|လား|(?<!စခ)ရင်|ပြီးတော့|ပြီးရင်|ပြီးလျှင်|နောက်မှ|နေ့တိုင်း|အချိန်သတ်မှတ်|နှင့်|နဲ့|၊|;|\\n|\\r|\\b(?:not|don't|do not|if|when|then|and|daily|later)\\b)")
 
     /** No network, learning, target guessing, partial matching, or sensitive effects. */
     fun matchDirectAction(text: String): Triple<String, String?, String?>? {
@@ -75,6 +82,17 @@ object OfflineCommandMatcher {
         s = directSpace.replace(s, " ").trimEnd('။', '.', '!').trim()
             .removePrefix("ကျေးဇူးပြုပြီး").removePrefix("please ").trim()
         s = s.replace(directSuffix, "").trim()
+        directScreenRead.matchEntire(s)?.let { return Triple("read_screen_contents", null, null) }
+        directScreenClick.matchEntire(s)?.let {
+            val origNormalized = directSpace.replace(
+                java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
+                    .replace("\u200b", "").replace("\ufeff", "").trim(),
+                " "
+            ).trimEnd('။', '.', '!').trim().replace(directSuffix, "").trim()
+            val match = directScreenClick.matchEntire(origNormalized) ?: it
+            val target = match.groupValues[1].trim().removeSuffix("ကို").trim()
+            if (target.isNotBlank()) return Triple("click_text", target, null)
+        }
         directEnglish[s]?.let { return Triple(it, null, null) }
         val compact = s.replace(" ", "")
         directPatterns.firstOrNull { it.first.matches(compact) }?.let { return Triple(it.second, null, null) }
@@ -146,6 +164,7 @@ object OfflineCommandMatcher {
         "get_relevant_memory", "search_memory", "create_macro", "run_macro", "click_text",
         "scroll_screen", "input_text", "perform_system_action", "create_and_play_playlist",
         "set_focus_mode", "end_focus_mode", "click_at", "swipe_gesture",
+        "teach_tap", "show_tap_guide", "teach_click", "dismiss_teach_guide",
         "search_notion", "append_notion_note", "delete_notion_note",
         "inspect_garmin_connect", "check_garmin_health", "garmin_health",
         "get_body_battery", "get_stress_data", "get_health_summary", "get_morning_brief", "run_agent_goal"
@@ -516,6 +535,8 @@ object OfflineCommandMatcher {
         "ဘာတွေမြင်ရလဲ" to Triple("read_screen_contents", null, null),
         "read screen" to Triple("read_screen_contents", null, null),
         "read screen contents" to Triple("read_screen_contents", null, null),
+        "လမ်းညွှန်ပိတ်" to Triple("dismiss_teach_guide", null, null),
+        "စက်ဝိုင်းပိတ်" to Triple("dismiss_teach_guide", null, null),
         
         // Memory & Facts Management
         "ငါ့အကြောင်း ဘာတွေမှတ်ထားလဲ" to Triple("get_remembered_facts", null, null),
@@ -666,6 +687,23 @@ object OfflineCommandMatcher {
             }
         }
         
+        // Check for Teach Mode patterns ("... ဘယ်နေရာနှိပ်ရမလဲ", "... ဘယ်မှာနှိပ်ရမလဲ", "... နှိပ်ရမယ့်နေရာပြပေး")
+        val teachSuffixes = listOf(
+            " ဘယ်နေရာ နှိပ်ရမလဲ ပြပေး", " ဘယ်နေရာနှိပ်ရမလဲပြပေး",
+            " ဘယ်နေရာ နှိပ်ရမလဲ", " ဘယ်နေရာနှိပ်ရမလဲ",
+            " ဘယ်မှာ နှိပ်ရမလဲ", " ဘယ်မှာနှိပ်ရမလဲ",
+            " နှိပ်ရမယ့်နေရာ ပြပေး", " နှိပ်ရမယ့်နေရာပြပေး",
+            " ကို ပြပေး", " ပြပေး"
+        )
+        for (suffix in teachSuffixes) {
+            if (normalized.endsWith(suffix) && normalized.contains("နှိပ်")) {
+                val targetName = normalized.removeSuffix(suffix).trim()
+                if (targetName.isNotBlank()) {
+                    return Triple("teach_tap", targetName, "ဒီနေရာကို နှိပ်ပါ: $targetName")
+                }
+            }
+        }
+
         // Check for "click [text]" or "နှိပ် [text]" or "[text] နှိပ်" pattern
         if (normalized.startsWith("click ") || normalized.startsWith("click_text ") || 
             normalized.startsWith("နှိပ် ") || normalized.startsWith("နှိပ်ပေး ")) {

@@ -92,6 +92,15 @@ class OfflineNaturalPhrasesTest(private val phrase:String,private val command:St
             arrayOf("unknown bank app ဖွင့်ပေး",null,null,null),
             arrayOf("မီးဖွင့်ပေး",null,null,null),
             arrayOf("ဓာတ်ပုံရိုက်ပြီးပို့ပေး",null,null,null),
+            arrayOf("စခရင်ကို ဖတ်ပေးပါ","read_screen_contents",null,null),
+            arrayOf("စခရင်ပေါ်က Settings ကို နှိပ်ပေးပါ","click_text","Settings",null),
+            arrayOf("ဝိုင်ဖိုင်ဖွင့်ပေးပါ","turn_on_wifi",null,null),
+            arrayOf("ဝိုင်ဖိုင်ပိတ်ပေး","turn_off_wifi",null,null),
+            arrayOf("ဘလူးတုသ်ဖွင့်ပေးပါ","turn_on_bluetooth",null,null),
+            arrayOf("ဘလူးတုသ်ပိတ်ပေး","turn_off_bluetooth",null,null),
+            arrayOf("နောက်တစ်ပုဒ်ကျော်ပေး","media_next",null,null),
+            arrayOf("သီချင်းလုံးဝပိတ်ပေး","media_stop",null,null),
+            arrayOf("ဂျာမင်ဖွင့်ပေး","open_app","garmin_connect",null),
             arrayOf("/agent-plan ဓာတ်မီးဖွင့်ပေး",null,null,null)
         )
     }

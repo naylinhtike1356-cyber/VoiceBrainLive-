@@ -8,11 +8,16 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
+import com.example.voicebrainlive.ScreenElementMatcher
 import com.example.voicebrainlive.SettingsActivity
+import com.example.voicebrainlive.VoiceBrainAccessibilityService
 import com.example.voicebrainlive.memory.VoiceBrainDatabase
 import com.example.voicebrainlive.notion.NotionClient
 import com.example.voicebrainlive.messenger.UnifiedNotificationListenerService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 
 /** Resolve before approval, then execute stable IDs only. No fuzzy/ambient recipient fallback. */
@@ -189,8 +194,311 @@ object ActionTargetResolver {
                         else "FAILED/OUTCOME_UNKNOWN: One Notion POST failed; no schema fallback or automatic retry."
                     })
             }
-            // Generic screen coordinates/text, calendar defaults, broad memory resets, last-note
-            // sharing, title-based remote mutations cannot yet supply a stable immutable target.
+            "click_at" -> {
+                val raw = recipient ?: content ?: return null
+                val (x, y) = ScreenElementMatcher.parsePointCoordinates(raw) ?: return null
+                val service = VoiceBrainAccessibilityService.instance ?: return null
+                val targetId = "coord:${x.toInt()},${y.toInt()}"
+                val snapshot = ActionSnapshot(
+                    canonical,
+                    targetId,
+                    "Accessibility UI",
+                    targetId,
+                    null,
+                    "Tap screen at coordinates (${x.toInt()}, ${y.toInt()})"
+                )
+                return SensitiveActionGuard.Operation(
+                    snapshot,
+                    { VoiceBrainAccessibilityService.instance === service },
+                    {
+                        withContext(Dispatchers.Main) {
+                            coroutineContext.ensureActive()
+                            if (VoiceBrainAccessibilityService.instance !== service) {
+                                "BLOCKED: Accessibility service changed or disconnected."
+                            } else if (service.clickAt(x, y)) {
+                                "Screen clicked at ${x.toInt()}, ${y.toInt()}"
+                            } else {
+                                "Failed to click at ${x.toInt()}, ${y.toInt()}"
+                            }
+                        }
+                    }
+                )
+            }
+            "swipe_gesture" -> {
+                val raw = recipient ?: content ?: return null
+                val coords = ScreenElementMatcher.parseSwipeCoordinates(raw) ?: return null
+                val service = VoiceBrainAccessibilityService.instance ?: return null
+                val (sx, sy, ex, ey) = listOf(coords[0], coords[1], coords[2], coords[3])
+                val targetId = "swipe:${sx.toInt()},${sy.toInt()}->${ex.toInt()},${ey.toInt()}"
+                val snapshot = ActionSnapshot(
+                    canonical,
+                    targetId,
+                    "Accessibility UI",
+                    targetId,
+                    null,
+                    "Swipe from (${sx.toInt()}, ${sy.toInt()}) to (${ex.toInt()}, ${ey.toInt()})"
+                )
+                return SensitiveActionGuard.Operation(
+                    snapshot,
+                    { VoiceBrainAccessibilityService.instance === service },
+                    {
+                        withContext(Dispatchers.Main) {
+                            coroutineContext.ensureActive()
+                            if (VoiceBrainAccessibilityService.instance !== service) {
+                                "BLOCKED: Accessibility service changed or disconnected."
+                            } else if (service.swipe(sx, sy, ex, ey)) {
+                                "Swiped from ${sx.toInt()},${sy.toInt()} to ${ex.toInt()},${ey.toInt()}"
+                            } else {
+                                "Failed to perform swipe"
+                            }
+                        }
+                    }
+                )
+            }
+            "click_text", "long_click" -> {
+                val raw = recipient ?: content?.takeIf { it.isNotBlank() } ?: return null
+                val service = VoiceBrainAccessibilityService.instance ?: return null
+                val element = service.resolveElement(raw) ?: return null
+                if (element.bounds.width() <= 0 || element.bounds.height() <= 0) return null
+                val label = element.text.ifBlank { element.contentDesc ?: raw }
+                val targetId = "ui:#${element.index}:${element.bounds.left},${element.bounds.top},${element.bounds.right},${element.bounds.bottom}"
+                val actionVerb = if (canonical == "long_click") "Long press" else "Tap"
+                val snapshot = ActionSnapshot(
+                    canonical,
+                    label,
+                    "Accessibility UI",
+                    targetId,
+                    null,
+                    "$actionVerb element #${element.index} \"$label\" at (${element.bounds.centerX()}, ${element.bounds.centerY()})"
+                )
+                val capturedBounds = android.graphics.Rect(element.bounds)
+                return SensitiveActionGuard.Operation(
+                    snapshot,
+                    {
+                        val currentService = VoiceBrainAccessibilityService.instance ?: return@Operation false
+                        if (currentService !== service) return@Operation false
+                        val nowEl = currentService.resolveElement("#${element.index}")
+                            ?: currentService.resolveElement(raw)
+                        nowEl != null && nowEl.bounds == capturedBounds
+                    },
+                    {
+                        withContext(Dispatchers.Main) {
+                            coroutineContext.ensureActive()
+                            if (VoiceBrainAccessibilityService.instance !== service) {
+                                return@withContext "BLOCKED: Accessibility service changed or disconnected."
+                            }
+                            val ok = if (canonical == "long_click") {
+                                service.longClickText("#${element.index}")
+                            } else {
+                                service.clickText("#${element.index}")
+                            }
+                            if (ok) {
+                                if (canonical == "long_click") "စခရင်ပေါ်ရှိ \"$label\" ကို ဖိနှိပ် (Long Press) လိုက်ပါပြီ။"
+                                else "စခရင်ပေါ်ရှိ \"$label\" ကို နှိပ်လိုက်ပါပြီ။"
+                            } else {
+                                "စခရင်ပေါ်တွင် \"$label\" ကို လုပ်ဆောင်ရန် မအောင်မြင်ပါ။"
+                            }
+                        }
+                    }
+                )
+            }
+            "double_click" -> {
+                val raw = recipient ?: content?.takeIf { it.isNotBlank() } ?: return null
+                val service = VoiceBrainAccessibilityService.instance ?: return null
+                val coords = ScreenElementMatcher.parsePointCoordinates(raw)
+                if (coords != null) {
+                    val (x, y) = coords
+                    val targetId = "coord:${x.toInt()},${y.toInt()}"
+                    val snapshot = ActionSnapshot(
+                        canonical,
+                        targetId,
+                        "Accessibility UI",
+                        targetId,
+                        null,
+                        "Double tap screen at coordinates (${x.toInt()}, ${y.toInt()})"
+                    )
+                    return SensitiveActionGuard.Operation(
+                        snapshot,
+                        { VoiceBrainAccessibilityService.instance === service },
+                        {
+                            withContext(Dispatchers.Main) {
+                                coroutineContext.ensureActive()
+                                if (VoiceBrainAccessibilityService.instance !== service) {
+                                    "BLOCKED: Accessibility service changed or disconnected."
+                                } else if (service.doubleClickAt(x, y)) {
+                                    "Double clicked at ${x.toInt()}, ${y.toInt()}"
+                                } else {
+                                    "Failed to double click"
+                                }
+                            }
+                        }
+                    )
+                }
+                val element = service.resolveElement(raw) ?: return null
+                if (element.bounds.width() <= 0 || element.bounds.height() <= 0) return null
+                val label = element.text.ifBlank { element.contentDesc ?: raw }
+                val capturedBounds = android.graphics.Rect(element.bounds)
+                val targetId = "ui:#${element.index}:${element.bounds.left},${element.bounds.top},${element.bounds.right},${element.bounds.bottom}"
+                val snapshot = ActionSnapshot(
+                    canonical,
+                    label,
+                    "Accessibility UI",
+                    targetId,
+                    null,
+                    "Double tap element #${element.index} \"$label\" at (${element.bounds.centerX()}, ${element.bounds.centerY()})"
+                )
+                return SensitiveActionGuard.Operation(
+                    snapshot,
+                    {
+                        val currentService = VoiceBrainAccessibilityService.instance ?: return@Operation false
+                        if (currentService !== service) return@Operation false
+                        val nowEl = currentService.resolveElement("#${element.index}")
+                            ?: currentService.resolveElement(raw)
+                        nowEl != null && nowEl.bounds == capturedBounds
+                    },
+                    {
+                        withContext(Dispatchers.Main) {
+                            coroutineContext.ensureActive()
+                            if (VoiceBrainAccessibilityService.instance !== service) {
+                                return@withContext "BLOCKED: Accessibility service changed or disconnected."
+                            }
+                            val firstOk = service.clickText("#${element.index}")
+                            if (!firstOk) {
+                                return@withContext "စခရင်ပေါ်တွင် \"$label\" ကို ရှာမတွေ့သဖြင့် နှစ်ချက်နှိပ်ရန် မအောင်မြင်ပါ။"
+                            }
+                            delay(120L)
+                            val secondOk = service.clickText("#${element.index}")
+                            if (secondOk) "\"$label\" ကို နှစ်ချက် နှိပ်လိုက်ပါပြီ။"
+                            else "\"$label\" ကို ပထမတစ်ချက်သာ နှိပ်နိုင်ခဲ့ပြီး ဒုတိယတစ်ချက် မအောင်မြင်ပါ။"
+                        }
+                    }
+                )
+            }
+            "input_text" -> {
+                val text = content ?: return null
+                if (text.isBlank()) return null
+                val service = VoiceBrainAccessibilityService.instance ?: return null
+                val targetField = recipient
+                if (targetField != null) {
+                    val resolved = service.resolveElement(targetField) ?: return null
+                    if (!resolved.isEditable) return null
+                } else if (!service.hasEditableField()) {
+                    return null
+                }
+                val label = targetField ?: "Focused input field"
+                val snapshot = ActionSnapshot(
+                    canonical,
+                    label,
+                    "Accessibility UI",
+                    "input:$label",
+                    text,
+                    "Enter exact text into \"$label\""
+                )
+                return SensitiveActionGuard.Operation(
+                    snapshot,
+                    { VoiceBrainAccessibilityService.instance === service && service.hasEditableField() },
+                    {
+                        withContext(Dispatchers.Main) {
+                            coroutineContext.ensureActive()
+                            if (VoiceBrainAccessibilityService.instance !== service) {
+                                "BLOCKED: Accessibility service changed or disconnected."
+                            } else if (service.inputText(text, targetField)) {
+                                "\"$text\" ကို ရိုက်ထည့်လိုက်ပါပြီ။"
+                            } else {
+                                "စာရိုက်ရန် နေရာ မတွေ့ပါ။"
+                            }
+                        }
+                    }
+                )
+            }
+            "clear_text" -> {
+                val service = VoiceBrainAccessibilityService.instance ?: return null
+                if (!service.hasEditableField()) return null
+                val snapshot = ActionSnapshot(
+                    canonical,
+                    "Focused input field",
+                    "Accessibility UI",
+                    "clear:focused",
+                    null,
+                    "Clear text in the currently focused/editable field"
+                )
+                return SensitiveActionGuard.Operation(
+                    snapshot,
+                    { VoiceBrainAccessibilityService.instance === service && service.hasEditableField() },
+                    {
+                        withContext(Dispatchers.Main) {
+                            coroutineContext.ensureActive()
+                            if (VoiceBrainAccessibilityService.instance !== service) {
+                                "BLOCKED: Accessibility service changed or disconnected."
+                            } else if (service.clearText()) {
+                                "စာသားများကို ရှင်းလင်းလိုက်ပါပြီ။"
+                            } else {
+                                "ရှင်းလင်းစရာ နေရာ မတွေ့ပါ။"
+                            }
+                        }
+                    }
+                )
+            }
+            "scroll_screen" -> {
+                val dir = (recipient ?: content ?: "down").trim().lowercase(java.util.Locale.ROOT)
+                if (dir !in ScreenElementMatcher.VALID_SCROLL_DIRECTIONS) return null
+                val service = VoiceBrainAccessibilityService.instance ?: return null
+                val snapshot = ActionSnapshot(
+                    canonical,
+                    dir,
+                    "Accessibility UI",
+                    "scroll:$dir",
+                    null,
+                    "Scroll active screen $dir"
+                )
+                return SensitiveActionGuard.Operation(
+                    snapshot,
+                    { VoiceBrainAccessibilityService.instance === service },
+                    {
+                        withContext(Dispatchers.Main) {
+                            coroutineContext.ensureActive()
+                            if (VoiceBrainAccessibilityService.instance !== service) {
+                                "BLOCKED: Accessibility service changed or disconnected."
+                            } else if (service.scroll(dir)) {
+                                "စခရင်ကို $dir ရွှေ့လိုက်ပါပြီ။"
+                            } else {
+                                "ရွှေ့စရာ စခရင် မတွေ့ပါ။"
+                            }
+                        }
+                    }
+                )
+            }
+            "perform_system_action" -> {
+                val action = (recipient ?: content)?.trim()?.lowercase(java.util.Locale.ROOT) ?: return null
+                if (action !in ScreenElementMatcher.VALID_SYSTEM_ACTIONS) return null
+                val service = VoiceBrainAccessibilityService.instance ?: return null
+                val snapshot = ActionSnapshot(
+                    canonical,
+                    action,
+                    "Accessibility System Action",
+                    "system:$action",
+                    null,
+                    "Perform system navigation/action: $action"
+                )
+                return SensitiveActionGuard.Operation(
+                    snapshot,
+                    { VoiceBrainAccessibilityService.instance === service },
+                    {
+                        withContext(Dispatchers.Main) {
+                            coroutineContext.ensureActive()
+                            if (VoiceBrainAccessibilityService.instance !== service) {
+                                "BLOCKED: Accessibility service changed or disconnected."
+                            } else if (service.performSystem(action)) {
+                                "$action လုပ်ဆောင်လိုက်ပါပြီ။"
+                            } else {
+                                "$action လုပ်ဆောင်ရန် မအောင်မြင်ပါ။"
+                            }
+                        }
+                    }
+                )
+            }
+            // Calendar defaults, broad memory resets, last-note sharing, and title-based
+            // remote mutations cannot yet supply a stable immutable target.
             // They remain blocked, never unlocked by yes/biometrics/automation configuration alone.
             else -> return null
         }

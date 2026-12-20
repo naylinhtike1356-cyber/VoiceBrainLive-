@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
 class GeminiLiveClient(
     private val apiKey: String,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-    private var model: String = "models/gemini-3.1-flash-live-preview",
+    private var model: String = "models/gemini-live-1",
     private val voice: String = "Aoede",
     private val systemInstructionExtra: String = "",
     private val automationContext: android.content.Context? = null,
@@ -224,16 +224,15 @@ class GeminiLiveClient(
         if (isModelNotFoundError) {
             val currentBaseModel = model.removePrefix("models/")
             val fallbackList = listOf(
-                "gemini-3.1-flash-live-preview",
-                "gemini-2.5-flash-native-audio",
-                "gemini-2.0-flash-realtime-exp",
-                "gemini-2.0-flash"
+                "gemini-live-1",
+                "gemini-4-live",
+                "gemini-3.1-flash-live-preview"
             )
             val currentIndex = fallbackList.indexOf(currentBaseModel)
             val nextModel = if (currentIndex != -1 && currentIndex < fallbackList.lastIndex) {
                 "models/" + fallbackList[currentIndex + 1]
             } else if (currentIndex == -1) {
-                "models/gemini-3.1-flash-live-preview"
+                "models/gemini-live-1"
             } else {
                 null
             }
@@ -280,6 +279,20 @@ class GeminiLiveClient(
                         })
                     })
                 })
+                put("inputAudioTranscription", JSONObject())
+                put("outputAudioTranscription", JSONObject())
+                put("realtimeInputConfig", JSONObject().apply {
+                    put("automaticActivityDetection", JSONObject().apply {
+                        put("disabled", false)
+                        put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
+                        put("endOfSpeechSensitivity", "END_SENSITIVITY_LOW")
+                        put("prefixPaddingMs", 250)
+                        put("silenceDurationMs", 700)
+                    })
+                })
+                put("contextWindowCompression", JSONObject().apply {
+                    put("slidingWindow", JSONObject())
+                })
                 put("systemInstruction", JSONObject().apply {
                     put("parts", org.json.JSONArray().apply {
                         put(JSONObject().apply {
@@ -299,8 +312,13 @@ class GeminiLiveClient(
                                 |
                                 |STT ACCURACY & PHONETICS (အသံဖတ်စနစ် တိုးမြှင့်ခြင်း):
                                 |- အသုံးပြုသူပြောသော ဗမာစကား သို့မဟုတ် English နာမည်များကို အသံထွက်ဖတ်ရာတွင် အလွန်တိကျစွာ နားလည်နိုင်ရမည်။
+                                |- ဗမာစကားပြော အရပ်သုံး/အသံထွက် ကွဲပြားမှုများကို အလိုအလျောက် နားလည်ပါ (ဥပမာ - "ပီး"="ပြီး", "နိုးစက်"="နှိုးစက်", "သီးချင်း"="သီချင်း", "စခရင်"="စကရင်", "ဆက်တင်"="ဆက်တင်း", "ဝိုင်ဖိုင်"="Wi-Fi", "ဘလူးတုသ်"="Bluetooth", "စပီဒီဖိုင်/စပေါ့တီဖိုင်း"="Spotify", "ယူကျု/ယူကျုပ်"="YouTube", "နိုရှင်း/နိုးရှင်း"="Notion", "ဂါမင်/ဂျာမင်/Germin"="Garmin Connect")။
                                 |- အကယ်၍ စကားလုံးများ မရှင်းမလင်းဖြစ်ပါက (ဥပမာ: low confidence matching ဖြစ်လျှင်) အတင်းအဓမ္မ ခန့်မှန်းလုပ်ဆောင်ခြင်း မပြုလုပ်ဘဲ "တီးလုံးလား? ဒါမှမဟုတ် ဘာဖွင့်ပေးရမလဲ ပြန်ပြောပေးပါ" သို့မဟုတ် "[နာမည်] ကို ခေါ်ရမလား?" စသည်ဖြင့် ရှင်းလင်းစွာ ပြန်လည်မေးမြန်းပါ။
                                 |- ဗမာစကားဖြင့် အသံဖမ်းယူရာတွင် phonetic variation များ (ဥပမာ: "ကိုလေး", "ကိုလေးစိန်", "ကိုလင်း", "မသီတာ") ကို quick contact စာရင်းရှိ အမည်များနှင့် လိုက်ဖက်အောင် နှိုင်းယှဉ်ပါ။
+                                |
+                                |FAST & SMOOTH EXECUTION WHILE TALKING (ပြောရင်းနဲ့ မြန်ဆန်ချော့မွေ့စွာ လုပ်ဆောင်ခြင်း):
+                                |- စကားပြောနေရင်း ဘေးကနေ လုပ်ဆောင်ချက်တစ်ခုခု ခိုင်းလာပါက (ဥပမာ - "ဒါနဲ့ ဓာတ်မီးဖွင့်ပေးဦး", "အသံနည်းနည်းလျှော့", "သီချင်းခဏရပ်", "နောက်တစ်ပုဒ်ကျော်", "မနက် ၆ နာရီခွဲ နှိုးစက်ထား", "ရာသီဥတုဘယ်လိုလဲ", "ဂါမင်စစ်ပေး") ရှည်လျားစွာ ကြိုပြောမနေဘဲ `execute_phone_command` ကို ချက်ချင်းခေါ်ဆို လုပ်ဆောင်ပါ။
+                                |- Safe device/app/media/weather/time/battery/health/search command များအတွက် ပြန်မေးပြီး အချိန်မဆွဲဘဲ တစ်ခါတည်း လုပ်ဆောင်ပြီးမှ ရလဒ်ကို ဗမာလို တိုတိုရှင်းရှင်း နွေးထွေးစွာ ပြန်ပြောပါ။
                                 |
                                 |CRITICAL - UNCERTAINTY & LEARNING:
                                 |- IF YOU ARE NOT 100% SURE which command to execute, DO NOT GUESS. DO NOT execute a random command. Ask the user for clarification.
@@ -316,6 +334,7 @@ class GeminiLiveClient(
                                 |SCREEN VISION & GESTURE CONTROL (EYES & HANDS - စခရင် အပြည့်အဝ ထိန်းချုပ်မှု):
                                 |- YOU ARE THE USER'S EYES AND HANDS ON THEIR PHONE.
                                 |- TO SEE THE SCREEN: Call 'read_screen_contents' to inspect all text, buttons, inputs, and numbered elements [#1], [#2] on the current screen.
+                                |- TO TEACH WHERE TO TAP (overlay guide only, NEVER clicks for user): When the user asks "ဘယ်နေရာ နှိပ်ရမလဲ ပြပေး", "ဘယ်မှာနှိပ်ရမလဲ", or asks to show/point where to tap, call 'teach_tap' with target=<element text, #index, or x,y> and value=<short Burmese label>. Call 'dismiss_teach_guide' to hide the circle.
                                 |- TO CLICK/TOUCH: Call 'click_text' with the exact text, element index (e.g. "1", "2", "3"), or button name (e.g. "Search", "Next", "Confirm", "Send", "Cart").
                                 |- TO LONG PRESS: Call 'long_click' with target text or element index.
                                 |- TO SCROLL IN ANY DIRECTION: Call 'scroll_screen' with target = 'up', 'down', 'left', 'right', 'top', or 'bottom'.
@@ -426,7 +445,7 @@ class GeminiLiveClient(
     private fun createFunctionDeclaration(): JSONObject {
         return JSONObject().apply {
             put("name", "execute_phone_command")
-            put("description", "Execute phone, Autonomous AI Agent & Notion Second Brain commands. AUTONOMOUS AGENT: run_agent_goal (multi-step goal/screen workflow), get_morning_brief (weather+calendar+reminders+health), research_to_notion (search news/web & save to Notion/Notes). NOTION SECOND BRAIN: search_notion (search/discuss notes), send_to_notion (create structured note: target=title, value=content), append_notion_note (add to note: target=title, value=new content), delete_notion_note (delete/archive by title: target=title). MEMORY: get_relevant_memory. GEMS: switch_gem. SALARY: get_salary_data. MUSIC: resume_music, play_spotify. CALENDAR: add_calendar_event. REMINDERS: set_reminder. SMS/MESSENGER: send_sms, send_messenger, send_whatsapp. TIMEOUT: set_listening_timeout. VISION: take_photo, analyze_frame. ACCESSIBILITY: click_text, scroll_screen, input_text, perform_system_action, read_screen_contents.")
+            put("description", "Execute phone, Autonomous AI Agent & Notion Second Brain commands. AUTONOMOUS AGENT: run_agent_goal (multi-step goal/screen workflow), get_morning_brief (weather+calendar+reminders+health), research_to_notion (search news/web & save to Notion/Notes). NOTION SECOND BRAIN: search_notion (search/discuss notes), send_to_notion (create structured note: target=title, value=content), append_notion_note (add to note: target=title, value=new content), delete_notion_note (delete/archive by title: target=title). MEMORY: get_relevant_memory. GEMS: switch_gem. SALARY: get_salary_data. MUSIC: resume_music, play_spotify. CALENDAR: add_calendar_event. REMINDERS: set_reminder. SMS/MESSENGER: send_sms, send_messenger, send_whatsapp. TIMEOUT: set_listening_timeout. VISION: take_photo, analyze_frame. ACCESSIBILITY: click_text, click_at, swipe_gesture, scroll_screen, input_text, perform_system_action, read_screen_contents.")
             put("parameters", JSONObject().apply {
                 put("type", "object")
                 put("properties", JSONObject().apply {
@@ -514,6 +533,15 @@ class GeminiLiveClient(
                             put("quiz_from_notion")
                             put("smart_home")
                             put("get_calendar_events")
+                            put("schedule_today")
+                            put("schedule_tomorrow")
+                            put("open_calendar")
+                            put("check_email")
+                            put("search_email")
+                            put("send_email")
+                            put("turn_on_all_lights")
+                            put("turn_off_all_lights")
+                            put("read_action_logs")
                             put("get_salary_data")
                             put("add_salary_today")
                             put("copy_salary_yesterday")
@@ -531,13 +559,17 @@ class GeminiLiveClient(
                             put("clear_memory")
                             put("dismiss_alarm")
                             put("click_text")
+                            put("click_at")
                             put("long_click")
                             put("double_click")
+                            put("swipe_gesture")
                             put("scroll_screen")
                             put("input_text")
                             put("clear_text")
                             put("perform_system_action")
                             put("read_screen_contents")
+                            put("teach_tap")
+                            put("dismiss_teach_guide")
                             put("create_macro")
                             put("run_macro")
                             put("create_and_play_playlist")
@@ -1065,6 +1097,11 @@ class GeminiLiveClient(
         
         AppLog.d("GeminiLive", "Tool result ready: ${result.length} chars")
         return result
+    }
+
+    fun cancelActiveTools(): Int {
+        val currentTransport = synchronized(connectionEpoch) { transport }
+        return currentTransport?.cancelAllActive() ?: 0
     }
 
     /** Set to true when user explicitly disconnects; used to skip auto-retry. */

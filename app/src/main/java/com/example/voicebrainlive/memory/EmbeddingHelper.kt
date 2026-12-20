@@ -12,14 +12,12 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * Phase 4.1: Gemini Embedding API - gemini-embedding-2.
- * Fallback: gemini-embedding-001 if the latest model is unavailable.
- * Converts text to embedding vector (FloatArray) for semantic similarity search.
+ * Phase 4.1: Gemini Embedding API - gemini-embedding-001.
+ * Converts multilingual text (Burmese + English) to embedding vector (FloatArray) for semantic similarity search.
  */
 object EmbeddingHelper {
 
-    private const val MODEL_PRIMARY = "text-embedding-004"
-    private const val MODEL_FALLBACK = "gemini-embedding-001"
+    private const val MODEL_PRIMARY = "gemini-embedding-001"
     private const val OUTPUT_DIMENSIONALITY = 768
     private const val TAG = "EmbeddingHelper"
 
@@ -45,7 +43,6 @@ object EmbeddingHelper {
         val trimmed = text.trim()
         if (trimmed.isBlank()) return@withContext null
         callEmbedApi(apiKey, trimmed, taskType, MODEL_PRIMARY)
-            ?: callEmbedApi(apiKey, trimmed, taskType, MODEL_FALLBACK)
     }
 
     /**
@@ -64,8 +61,6 @@ object EmbeddingHelper {
 
         val compactTexts = nonEmpty.map { it.second }
         val compactResult = callBatchEmbedApi(apiKey, compactTexts, taskType, MODEL_PRIMARY)
-            .takeIf { result -> result.any { it != null } }
-            ?: callBatchEmbedApi(apiKey, compactTexts, taskType, MODEL_FALLBACK)
 
         MutableList<FloatArray?>(texts.size) { null }.apply {
             nonEmpty.forEachIndexed { resultIndex, (originalIndex, _) ->
@@ -76,21 +71,18 @@ object EmbeddingHelper {
 
     private fun callEmbedApi(apiKey: String, text: String, taskType: String, model: String): FloatArray? {
         return try {
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:embedContent?key=$apiKey"
-            val preparedText = prepareTextForModel(text, taskType, model)
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:embedContent"
             val body = JSONObject().apply {
                 put("model", "models/$model")
                 put("content", JSONObject().apply {
-                    put("parts", JSONArray().put(JSONObject().put("text", preparedText)))
+                    put("parts", JSONArray().put(JSONObject().put("text", text)))
                 })
-                if (model == MODEL_PRIMARY) {
-                    put("outputDimensionality", OUTPUT_DIMENSIONALITY)
-                } else {
-                    put("taskType", taskType)
-                }
+                if (taskType.isNotBlank()) put("taskType", taskType)
+                put("outputDimensionality", OUTPUT_DIMENSIONALITY)
             }
             val request = Request.Builder()
                 .url(url)
+                .header("x-goog-api-key", apiKey)
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             val response = client.newCall(request).execute()
@@ -112,18 +104,15 @@ object EmbeddingHelper {
         model: String
     ): List<FloatArray?> {
         return try {
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:batchEmbedContents?key=$apiKey"
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:batchEmbedContents"
             val requests = texts.map { text ->
                 JSONObject().apply {
                     put("model", "models/$model")
                     put("content", JSONObject().apply {
-                        put("parts", JSONArray().put(JSONObject().put("text", prepareTextForModel(text, taskType, model))))
+                        put("parts", JSONArray().put(JSONObject().put("text", text)))
                     })
-                    if (model == MODEL_PRIMARY) {
-                        put("outputDimensionality", OUTPUT_DIMENSIONALITY)
-                    } else {
-                        put("taskType", taskType)
-                    }
+                    if (taskType.isNotBlank()) put("taskType", taskType)
+                    put("outputDimensionality", OUTPUT_DIMENSIONALITY)
                 }
             }
             val body = JSONObject().apply {
@@ -132,6 +121,7 @@ object EmbeddingHelper {
             }
             val request = Request.Builder()
                 .url(url)
+                .header("x-goog-api-key", apiKey)
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             val response = client.newCall(request).execute()
@@ -143,18 +133,6 @@ object EmbeddingHelper {
         } catch (e: Exception) {
             Log.e(TAG, "batchEmbedContents", e)
             texts.map { null }
-        }
-    }
-
-    private fun prepareTextForModel(text: String, taskType: String, model: String): String {
-        if (model != MODEL_PRIMARY) return text
-        return when (taskType) {
-            "RETRIEVAL_QUERY" -> "task: search result | query: $text"
-            "QUESTION_ANSWERING" -> "task: question answering | query: $text"
-            "FACT_VERIFICATION" -> "task: fact checking | query: $text"
-            "CODE_RETRIEVAL_QUERY" -> "task: code retrieval | query: $text"
-            "RETRIEVAL_DOCUMENT" -> "title: none | text: $text"
-            else -> "task: sentence similarity | query: $text"
         }
     }
 

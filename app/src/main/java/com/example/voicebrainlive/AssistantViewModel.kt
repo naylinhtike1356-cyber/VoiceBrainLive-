@@ -416,6 +416,15 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         }
         geminiClient.onInputTranscript = input@{ text ->
             if (text.isNotBlank()) {
+                if (com.example.voicebrainlive.agent.AgentExecutionController.isStopCommand(text) &&
+                    (com.example.voicebrainlive.agent.AgentExecutionController.hasActiveRuns() ||
+                        com.example.voicebrainlive.agent.AgentProgressBus.state.value.isRunning ||
+                        com.example.voicebrainlive.agent.TeachModeOverlayController.isShowing())
+                ) {
+                    com.example.voicebrainlive.agent.AgentExecutionController.requestStop("အသံဖြင့် 'ရပ်' ဟု ခိုင်းသဖြင့် ရပ်တန့်လိုက်ပါပြီ။")
+                    geminiClient.cancelActiveTools()
+                    audioPlayer.clearQueue()
+                }
                 currentUserInput = text
                 UserUtteranceContext.set(text)
                 this.listener?.onInputTranscript(text)

@@ -153,6 +153,8 @@ class VoiceLiveService : Service() {
     private var micRestartJob: Job? = null
     private var isServiceDestroyed = false
     private var foregroundReady = false
+    private var stopListenerId: Long? = null
+    private var agentNotificationJob: Job? = null
 
     private var waveAnimator: ValueAnimator? = null
     private var cardOrbAnimator1: ValueAnimator? = null
@@ -170,6 +172,15 @@ class VoiceLiveService : Service() {
         try {
             startForegroundServiceNotification()
             foregroundReady = true
+            stopListenerId = com.example.voicebrainlive.agent.AgentExecutionController.addStopListener { _ ->
+                geminiClient?.cancelActiveTools()
+                audioPlayer?.clearQueue()
+                mainHandler.post {
+                    currentStatusText = "ရပ်တန့်လိုက်ပါပြီ"
+                    updateOverlayUi()
+                }
+            }
+            observeAgentProgressForNotification()
         } catch (_: RuntimeException) {
             Log.w(TAG, "Android blocked native agent foreground startup")
             com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(this)
@@ -286,8 +297,19 @@ class VoiceLiveService : Service() {
                 stopLiveSession()
                 stopSelf()
             }
+            ACTION_STOP_AGENT -> {
+                handleStopAgentIntent("Notification ခလုတ်ဖြင့် ရပ်တန့်လိုက်ပါပြီ။")
+            }
         }
         return START_NOT_STICKY
+    }
+
+    internal fun handleStopAgentIntent(reason: String) {
+        com.example.voicebrainlive.agent.AgentExecutionController.requestStop(reason)
+        geminiClient?.cancelActiveTools()
+        audioPlayer?.clearQueue()
+        currentStatusText = "ရပ်တန့်လိုက်ပါပြီ"
+        updateOverlayUi()
     }
 
     override fun onDestroy() {
@@ -296,6 +318,9 @@ class VoiceLiveService : Service() {
         phoneExecutor?.invalidateApprovals()
         isServiceDestroyed = true
         micRestartJob?.cancel()
+        agentNotificationJob?.cancel()
+        stopListenerId?.let { com.example.voicebrainlive.agent.AgentExecutionController.removeStopListener(it) }
+        stopListenerId = null
         super.onDestroy()
 
         try {
@@ -328,7 +353,7 @@ class VoiceLiveService : Service() {
     }
 
     private fun startForegroundServiceNotification() {
-        val channelId = "voice_live_service"
+        val channelId = NOTIFICATION_CHANNEL_ID
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
@@ -338,33 +363,7 @@ class VoiceLiveService : Service() {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
 
-        val showOverlayIntent = Intent(this, VoiceLiveService::class.java).apply {
-            action = ACTION_SHOW_OVERLAY
-        }
-        val pendingIntent = PendingIntent.getService(
-            this, 0,
-            showOverlayIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val largeIcon = try {
-            android.graphics.BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
-        } catch (_: Exception) { null }
-
-        val notificationBuilder = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Voice Assistant Active")
-            .setContentText("နိုတီကုဒ် နှိပ်ပြီး controller ဖွင့်ရန်")
-            .setSmallIcon(R.drawable.ic_live_waves)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setOngoing(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setContentIntent(pendingIntent)
-
-        if (largeIcon != null) {
-            notificationBuilder.setLargeIcon(largeIcon)
-        }
-
-        val notification = notificationBuilder.build()
+        val notification = buildServiceNotification(this, com.example.voicebrainlive.agent.AgentProgressBus.state.value)
 
         val serviceType = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
@@ -377,6 +376,26 @@ class VoiceLiveService : Service() {
             startForeground(NOTIFICATION_ID, notification, serviceType)
         } else {
             startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun observeAgentProgressForNotification() {
+        agentNotificationJob?.cancel()
+        agentNotificationJob = serviceScope.launch {
+            var lastRunning: Boolean? = null
+            var lastGoal: String? = null
+            com.example.voicebrainlive.agent.AgentProgressBus.state.collect { agentState ->
+                if (!foregroundReady || isServiceDestroyed) return@collect
+                if (lastRunning != agentState.isRunning || (agentState.isRunning && lastGoal != agentState.goal)) {
+                    lastRunning = agentState.isRunning
+                    lastGoal = agentState.goal
+                    try {
+                        val nm = getSystemService(NOTIFICATION_SERVICE) as? NotificationManager ?: return@collect
+                        nm.notify(NOTIFICATION_ID, buildServiceNotification(this@VoiceLiveService, agentState))
+                    } catch (_: Exception) {
+                    }
+                }
+            }
         }
     }
 
@@ -545,7 +564,7 @@ class VoiceLiveService : Service() {
                 "send_sms", "send_messenger", "send_facebook_message", "send_whatsapp"
             )
             val result = try {
-                phoneExecutor?.executeAsync(cmd, target, value) ?: ""
+                phoneExecutor?.executeAsync(cmd, effectiveTarget, effectiveValue) ?: ""
             } catch (e: Exception) {
                 Log.e(TAG, "Command execution failed: ${e.message}")
                 "FAILED: ${e.message}"
@@ -765,6 +784,14 @@ class VoiceLiveService : Service() {
 
                 client.onInputTranscript = { text ->
             if (text.isNotBlank()) {
+                com.example.voicebrainlive.learning.UserUtteranceContext.set(text)
+                if (com.example.voicebrainlive.agent.AgentExecutionController.isStopCommand(text) &&
+                    (com.example.voicebrainlive.agent.AgentExecutionController.hasActiveRuns() ||
+                        com.example.voicebrainlive.agent.AgentProgressBus.state.value.isRunning ||
+                        com.example.voicebrainlive.agent.TeachModeOverlayController.isShowing())
+                ) {
+                    handleStopAgentIntent("အသံဖြင့် 'ရပ်' ဟု ခိုင်းသဖြင့် ရပ်တန့်လိုက်ပါပြီ။")
+                }
                 val normalized = text.trim().lowercase()
                 hasUserSpokenInNotificationSession = true
                 if (isNotificationSession && isExplicitReplyRequest(normalized)) {
@@ -1316,8 +1343,67 @@ class VoiceLiveService : Service() {
         const val ACTION_START = "com.example.voicebrainlive.START_LIVE"
         const val ACTION_STOP = "com.example.voicebrainlive.STOP_LIVE"
         const val ACTION_SHOW_OVERLAY = "com.example.voicebrainlive.SHOW_OVERLAY"
+        const val ACTION_STOP_AGENT = "com.example.voicebrainlive.STOP_AGENT"
+        private const val NOTIFICATION_CHANNEL_ID = "voice_live_service"
         private const val NOTIFICATION_ID = 9003
         private const val TAG = "VoiceLiveService"
+
+        internal fun buildServiceNotification(
+            context: Context,
+            agentState: com.example.voicebrainlive.agent.AgentProgressBus.AgentExecutionState
+        ): android.app.Notification {
+            val showOverlayIntent = Intent(context, VoiceLiveService::class.java).apply {
+                action = ACTION_SHOW_OVERLAY
+            }
+            val pendingIntent = PendingIntent.getService(
+                context, 0,
+                showOverlayIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+            val stopAgentIntent = Intent(context, VoiceLiveService::class.java).apply {
+                action = ACTION_STOP_AGENT
+            }
+            val stopAgentPendingIntent = PendingIntent.getService(
+                context, 1,
+                stopAgentIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+            val largeIcon = try {
+                android.graphics.BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
+            } catch (_: Exception) { null }
+
+            val title = if (agentState.isRunning) {
+                "🤖 Agent လုပ်ဆောင်နေသည်"
+            } else {
+                "Voice Assistant Active"
+            }
+            val contentText = if (agentState.isRunning) {
+                "လုပ်ဆောင်နေသည်: ${agentState.goal.take(40)} (ရပ်ရန် နှိပ်ပါ)"
+            } else {
+                "နိုတီကုဒ် နှိပ်ပြီး controller ဖွင့်ရန်"
+            }
+
+            val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
+                .setContentTitle(title)
+                .setContentText(contentText)
+                .setSmallIcon(R.drawable.ic_live_waves)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setOngoing(true)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setContentIntent(pendingIntent)
+                .addAction(
+                    android.R.drawable.ic_media_pause,
+                    "🛑 ရပ် (Stop)",
+                    stopAgentPendingIntent
+                )
+
+            if (largeIcon != null) {
+                builder.setLargeIcon(largeIcon)
+            }
+            return builder.build()
+        }
 
         var instance: VoiceLiveService? = null
             private set

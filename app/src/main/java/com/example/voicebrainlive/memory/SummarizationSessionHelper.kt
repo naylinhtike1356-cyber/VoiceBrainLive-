@@ -25,7 +25,7 @@ object SummarizationSessionHelper {
     private const val MAX_SUMMARIES = 12
     private const val TURNS_TO_SUMMARIZE = 30
     private const val FILE_NAME = "session_summaries.json"
-    private const val MODEL = "gemini-2.0-flash"
+    private const val MODEL = "gemini-3.8-flash"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -172,7 +172,7 @@ Output:"""
 
     private fun callGeminiSummarize(apiKey: String, prompt: String, maxTokens: Int = 512): String? {
         return try {
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent?key=$apiKey"
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent"
             val body = JSONObject().apply {
                 put("contents", JSONArray().put(JSONObject().apply {
                     put("parts", JSONArray().put(JSONObject().put("text", prompt)))
@@ -184,6 +184,7 @@ Output:"""
             }
             val request = Request.Builder()
                 .url(url)
+                .header("x-goog-api-key", apiKey)
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             val response = client.newCall(request).execute()

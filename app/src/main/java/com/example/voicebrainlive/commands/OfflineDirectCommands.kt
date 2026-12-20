@@ -16,7 +16,8 @@ object OfflineDirectCommands {
         "dismiss_alarm", "cancel_alarm", "clear_alarm", "stop_alarm", "cancel_wake_alarm",
         "set_music_sleep_timer", "start_bedtime_music", "cancel_music_sleep_timer",
         "set_ringer_silent", "silent_mode", "set_ringer_normal", "normal_mode",
-        "set_ringer_vibrate", "vibrate_mode")
+        "set_ringer_vibrate", "vibrate_mode", "turn_on_wifi", "turn_off_wifi",
+        "turn_on_bluetooth", "turn_off_bluetooth", "read_screen_contents")
 
     suspend fun execute(text: String, current: () -> Boolean = { true },
                         dispatch: suspend (String, String?, String?) -> String): String? {

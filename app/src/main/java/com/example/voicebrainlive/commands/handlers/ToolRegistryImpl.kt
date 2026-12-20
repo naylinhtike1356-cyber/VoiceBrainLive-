@@ -250,6 +250,8 @@ class ToolRegistryImpl(
             spec("switch_profile", description = "Switch active user profile")
             spec("click_text", description = "Click screen element by text")
             spec("click_at", description = "Click screen element at specific coordinates (x,y)")
+            spec("teach_tap", description = "Show a click-through overlay circle and Burmese label pointing where to tap without clicking")
+            spec("dismiss_teach_guide", description = "Dismiss the Teach Mode overlay guide circle")
             spec("scroll_screen", description = "Scroll screen up, down, left or right")
             spec("swipe_gesture", description = "Swipe screen from start to end coordinates (startX,startY,endX,endY)")
             spec("input_text", description = "Type text in currently focused input")

@@ -86,7 +86,7 @@ class SettingsActivity : FragmentActivity() {
 
         const val KEY_VAD_ENABLED = "vad_enabled"
         const val KEY_TEST_CALL_MODE = "test_call_mode"
-        private const val DEFAULT_MODEL = "models/gemini-3.1-flash-live-preview"
+        private const val DEFAULT_MODEL = "models/gemini-live-1"
         private fun <T> readSecure(context: Context, unavailable: T, block: (SharedPreferences) -> T): T =
             com.example.voicebrainlive.security.SecureSettingsStorage.read(context, unavailable, block)
         fun getSecurePrefs(context: Context): SharedPreferences = com.example.voicebrainlive.security.SecureSettingsStorage.require(context)
@@ -107,7 +107,11 @@ class SettingsActivity : FragmentActivity() {
             it.getString(KEY_GEMINI_API, null)?.takeIf(String::isNotBlank) ?: BuildConfig.GEMINI_API_KEY
         }
         fun getGeminiModel(context: Context): String = readSecure(context, DEFAULT_MODEL) {
-            it.getString(KEY_GEMINI_MODEL, DEFAULT_MODEL)?.takeIf { m -> m.isNotBlank() && !m.contains("gemini-2.0-flash-exp", true) } ?: DEFAULT_MODEL
+            val saved = it.getString(KEY_GEMINI_MODEL, DEFAULT_MODEL)?.trim().orEmpty()
+            val isRetired = saved.isBlank() ||
+                saved.contains("gemini-2.0-flash", ignoreCase = true) ||
+                saved.contains("gemini-2.5-flash-native-audio", ignoreCase = true)
+            if (isRetired) DEFAULT_MODEL else saved
         }
         fun saveGeminiModel(context: Context, model: String): Boolean = com.example.voicebrainlive.security.SecureSettingsStorage.write(context) { it.putString(KEY_GEMINI_MODEL, model) }
         fun getOpenAIApiKey(context: Context): String? = readSecure(context, null as String?) {
@@ -241,16 +245,14 @@ class SettingsActivity : FragmentActivity() {
 
         val modelSpinner = binding.spinnerGeminiModel
         val models = listOf(
-            "Gemini 3 Flash Live (Default / Unlimited)",
-            "Gemini 2.5 Flash Native Audio",
-            "Gemini 2.0 Flash Realtime Exp",
-            "Gemini 2.0 Flash"
+            "Gemini Live 1 (GA / Default)",
+            "Gemini 4 Live",
+            "Gemini 3.1 Flash Live Preview"
         )
         val modelValues = listOf(
-            "models/gemini-3.1-flash-live-preview",
-            "models/gemini-2.5-flash-native-audio",
-            "models/gemini-2.0-flash-realtime-exp",
-            "models/gemini-2.0-flash"
+            "models/gemini-live-1",
+            "models/gemini-4-live",
+            "models/gemini-3.1-flash-live-preview"
         )
         modelSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, models).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -759,12 +761,11 @@ class SettingsActivity : FragmentActivity() {
         val voices = listOf("Aoede", "Charon", "Fenrir", "Kore", "Puck", "Zephyr")
         val voice = voices.getOrElse(binding.spinnerVoice.selectedItemPosition) { "Aoede" }
         val modelValues = listOf(
-            "models/gemini-3.1-flash-live-preview",
-            "models/gemini-2.5-flash-native-audio",
-            "models/gemini-2.0-flash-realtime-exp",
-            "models/gemini-2.0-flash"
+            "models/gemini-live-1",
+            "models/gemini-4-live",
+            "models/gemini-3.1-flash-live-preview"
         )
-        val geminiModel = modelValues.getOrElse(binding.spinnerGeminiModel.selectedItemPosition) { "models/gemini-3.1-flash-live-preview" }
+        val geminiModel = modelValues.getOrElse(binding.spinnerGeminiModel.selectedItemPosition) { DEFAULT_MODEL }
         val idleValues = listOf(0, 2, 5, 10)
         val idleMinutes = idleValues.getOrElse(binding.spinnerIdleTimeout.selectedItemPosition) { 0 }
         

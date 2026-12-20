@@ -42,7 +42,7 @@ object LiveVoiceProviderFactory {
     fun create(
         apiKey: String,
         scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-        model: String = "models/gemini-3.1-flash-live-preview",
+        model: String = "models/gemini-live-1",
         voice: String = "Aoede",
         systemInstructionExtra: String = "",
         automationContext: Context? = null,

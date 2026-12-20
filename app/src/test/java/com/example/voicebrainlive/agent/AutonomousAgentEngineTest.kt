@@ -177,4 +177,223 @@ class AutonomousAgentEngineTest {
         assertTrue(outcome.summary.contains("Score is 86", ignoreCase = true))
         assertEquals(AgentProgressBus.AgentPhase.COMPLETED, AgentProgressBus.state.value.phase)
     }
+
+    @Test
+    fun executePlanDetectsBurmeseFailureAndReturnsFalse() = runBlocking {
+        val engine = AutonomousAgentEngine(
+            executeTool = { cmd, _, _ ->
+                when (cmd) {
+                    "get_current_time" -> "10:00 AM"
+                    "click_text" -> "ခလုတ်ကို ရှာမတွေ့ပါ။"
+                    else -> "ok"
+                }
+            },
+            publishProgress = true,
+            stepDelayMillis = 0L
+        )
+
+        val outcome = engine.runGoal("Tap button", "get_current_time ; click_text:Next ; get_battery_status")
+        assertFalse(outcome.success)
+        assertTrue(outcome.summary.contains("ရှာမတွေ့ပါ"))
+        assertEquals(AgentProgressBus.AgentPhase.FAILED, AgentProgressBus.state.value.phase)
+        assertEquals(AgentProgressBus.StepStatus.FAILED, AgentProgressBus.state.value.steps[1].status)
+    }
+
+    @Test
+    fun executePlanDetectsInvalidCoordinatesAndFailedTo() = runBlocking {
+        val engine = AutonomousAgentEngine(
+            executeTool = { _, _, _ -> "Invalid coordinates: x=-1" },
+            publishProgress = true,
+            stepDelayMillis = 0L
+        )
+        val outcome = engine.executePlan(
+            "Tap coords",
+            listOf(AutonomousAgentEngine.PlannedStep("Tap", "click_at", target = "-1,0"))
+        )
+        assertFalse(outcome.success)
+        assertEquals(AgentProgressBus.StepStatus.FAILED, AgentProgressBus.state.value.steps[0].status)
+    }
+
+    @Test
+    fun executePlanReturnsFalseWhenRequiredStepReturnsBlank() = runBlocking {
+        val engine = AutonomousAgentEngine(
+            executeTool = { cmd, _, _ ->
+                if (cmd == "get_current_time") "10:00 AM" else ""
+            },
+            publishProgress = true,
+            stepDelayMillis = 0L
+        )
+
+        val outcome = engine.executePlan(
+            "Required blank step",
+            listOf(
+                AutonomousAgentEngine.PlannedStep("Time", "get_current_time"),
+                AutonomousAgentEngine.PlannedStep("Weather", "get_weather", optional = false)
+            )
+        )
+        assertFalse(outcome.success)
+        assertEquals(AgentProgressBus.AgentPhase.FAILED, AgentProgressBus.state.value.phase)
+        assertEquals(AgentProgressBus.StepStatus.FAILED, AgentProgressBus.state.value.steps[1].status)
+    }
+
+    @Test
+    fun executePlanRetriesOnceOnTransientFailureThenSucceeds() = runBlocking {
+        var attempts = 0
+        val engine = AutonomousAgentEngine(
+            executeTool = { _, _, _ ->
+                attempts++
+                if (attempts == 1) "Failed to reach server" else "Success on retry"
+            },
+            publishProgress = true,
+            stepDelayMillis = 0L
+        )
+
+        val outcome = engine.executePlan(
+            "Transient retry",
+            listOf(AutonomousAgentEngine.PlannedStep("Fetch", "web_search", target = "news"))
+        )
+        assertTrue(outcome.success)
+        assertEquals(2, attempts)
+        assertEquals(AgentProgressBus.StepStatus.DONE, AgentProgressBus.state.value.steps[0].status)
+    }
+
+    @Test
+    fun researchToNotionPreservesNeedsApprovalAndReportsFailure() = runBlocking {
+        val calls = mutableListOf<String>()
+        val approvalMsg = "NEEDS_APPROVAL [id=apr-991]: Confirm sending summary to Notion"
+        val engine = AutonomousAgentEngine(
+            executeTool = { cmd, _, _ ->
+                calls += cmd
+                when (cmd) {
+                    "search_news" -> "Latest AI update"
+                    "send_to_notion" -> approvalMsg
+                    "save_note" -> "Should NOT fall back when approval required"
+                    else -> ""
+                }
+            },
+            publishProgress = true,
+            stepDelayMillis = 0L
+        )
+
+        val outcome = engine.runResearchToNotion("AI news")
+        assertFalse(outcome.success)
+        assertEquals(listOf("search_news", "send_to_notion"), calls)
+        assertTrue(outcome.summary.contains("apr-991"))
+        assertEquals(AgentProgressBus.StepStatus.BLOCKED, AgentProgressBus.state.value.steps[1].status)
+        assertEquals(AgentProgressBus.AgentPhase.FAILED, AgentProgressBus.state.value.phase)
+    }
+
+    @Test
+    fun screenCopilotPreservesNeedsApprovalAndReportsFailure() = runBlocking {
+        val calls = mutableListOf<String>()
+        val approvalMsg = "NEEDS_APPROVAL [id=scr-42]: Confirm Notion write"
+        val engine = AutonomousAgentEngine(
+            executeTool = { cmd, _, _ ->
+                calls += cmd
+                when (cmd) {
+                    "read_screen_contents" -> "[#1] Dashboard Revenue"
+                    "send_to_notion" -> approvalMsg
+                    "save_note" -> "Should NOT execute"
+                    else -> ""
+                }
+            },
+            publishProgress = true,
+            stepDelayMillis = 0L
+        )
+
+        val outcome = engine.runScreenCopilot("Save screen to Notion")
+        assertFalse(outcome.success)
+        assertEquals(listOf("read_screen_contents", "send_to_notion"), calls)
+        assertTrue(outcome.summary.contains("scr-42"))
+        assertEquals(AgentProgressBus.StepStatus.BLOCKED, AgentProgressBus.state.value.steps[1].status)
+        assertEquals(AgentProgressBus.AgentPhase.FAILED, AgentProgressBus.state.value.phase)
+    }
+
+    @Test
+    fun runGoalUsesGeminiGoalPlannerWhenApiKeyConfigured() = runBlocking {
+        val calledTools = mutableListOf<String>()
+        val fakePlanner = GeminiGoalPlanner { _, _, _ ->
+            """
+            {
+              "candidates": [{
+                "content": {
+                  "parts": [{
+                    "text": "[{\"command\":\"get_current_time\",\"description\":\"Check time\"},{\"command\":\"get_battery_status\",\"description\":\"Check battery\"}]"
+                  }]
+                }
+              }]
+            }
+            """.trimIndent()
+        }
+
+        val engine = AutonomousAgentEngine(
+            executeTool = { cmd, _, _ ->
+                calledTools += cmd
+                if (cmd == "get_current_time") "09:30" else "85%"
+            },
+            publishProgress = true,
+            stepDelayMillis = 0L,
+            geminiApiKeyProvider = { "test-key" },
+            goalPlanner = fakePlanner
+        )
+
+        val outcome = engine.runGoal("Tell me the time and battery level")
+        assertTrue(outcome.success)
+        assertEquals(listOf("get_current_time", "get_battery_status"), calledTools)
+    }
+
+    @Test
+    fun runGoalFallsBackToIterativeScreenLoopWhenPlannedScreenStepFails() = runBlocking {
+        var stepIdx = 0
+        var screenState = 0
+        val fakePlanner = GeminiGoalPlanner { _, _, body ->
+            if (body.contains("Decompose the user's goal")) {
+                """
+                {
+                  "candidates": [{
+                    "content": {
+                      "parts": [{
+                        "text": "[{\"command\":\"click_text\",\"target\":\"MissingBtn\",\"description\":\"Tap target\"}]"
+                      }]
+                    }
+                  }]
+                }
+                """.trimIndent()
+            } else {
+                stepIdx++
+                val actionJson = if (screenState == 0) {
+                    "{\\\"action\\\":\\\"click_text\\\",\\\"target\\\":\\\"Details\\\",\\\"reason\\\":\\\"Open details\\\"}"
+                } else {
+                    "{\\\"action\\\":\\\"done\\\",\\\"reason\\\":\\\"Found details screen\\\"}"
+                }
+                """{"candidates":[{"content":{"parts":[{"text":"$actionJson"}]}}]}"""
+            }
+        }
+
+        val engine = AutonomousAgentEngine(
+            executeTool = { cmd, target, _ ->
+                when (cmd) {
+                    "click_text" -> {
+                        if (target == "MissingBtn") {
+                            "ခလုတ်ကို ရှာမတွေ့ပါ။"
+                        } else {
+                            screenState = 1
+                            "Clicked $target"
+                        }
+                    }
+                    "read_screen_contents" -> if (screenState == 0) "[#1] Details" else "Details Loaded"
+                    else -> "ok"
+                }
+            },
+            publishProgress = true,
+            stepDelayMillis = 0L,
+            geminiApiKeyProvider = { "test-key" },
+            goalPlanner = fakePlanner
+        )
+
+        val outcome = engine.runGoal("Open the details panel")
+        assertTrue(outcome.success)
+        assertTrue(outcome.summary.contains("Found details screen"))
+        assertTrue(stepIdx >= 1)
+    }
 }

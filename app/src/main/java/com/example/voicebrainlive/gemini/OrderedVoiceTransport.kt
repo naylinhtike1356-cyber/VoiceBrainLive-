@@ -144,6 +144,25 @@ internal class OrderedVoiceTransport(
         }
     }
 
+    /** Immediately cancels all in-flight tool jobs on local user interrupt without closing the session. */
+    fun cancelAllActive(): Int {
+        var cancelledCount = 0
+        synchronized(lock) {
+            if (closed) return 0
+            for (entry in calls.values) {
+                if (!entry.complete && !entry.cancelled) {
+                    entry.cancelled = true
+                    entry.job?.cancel()
+                    cancelledCount++
+                }
+            }
+        }
+        if (cancelledCount > 0) {
+            onCancel()
+        }
+        return cancelledCount
+    }
+
     fun close() {
         synchronized(lock) {
             if (closed) return

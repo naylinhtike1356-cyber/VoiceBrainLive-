@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.voicebrainlive.BubblePrefs
+import com.example.voicebrainlive.agent.AgentExecutionController
 import com.example.voicebrainlive.agent.AgentProgressBus
 
 @Composable
@@ -140,13 +141,34 @@ fun OverlayLiveCardScreen(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = "🤖 ${agentState.goal.ifBlank { "Agent Mission" }}",
-                    color = Color(0xFF38BDF8),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "🤖 ${agentState.goal.ifBlank { "Agent Mission" }}",
+                        color = Color(0xFF38BDF8),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (agentState.isRunning) {
+                        Text(
+                            text = "🛑 ရပ်",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFDC2626))
+                                .clickable {
+                                    AgentExecutionController.requestStop("ခလုတ်ဖြင့် ရပ်တန့်လိုက်ပါပြီ။")
+                                }
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
                 agentState.steps.take(4).forEach { step ->
                     val prefix = when (step.status) {
                         AgentProgressBus.StepStatus.DONE -> "✓"

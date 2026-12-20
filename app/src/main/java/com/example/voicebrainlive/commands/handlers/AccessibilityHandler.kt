@@ -2,7 +2,10 @@ package com.example.voicebrainlive.commands.handlers
 
 import android.content.Context
 import com.example.voicebrainlive.VoiceBrainAccessibilityService
+import com.example.voicebrainlive.agent.TeachModeOverlayController
+import com.example.voicebrainlive.agent.TeachTarget
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -21,7 +24,11 @@ class AccessibilityHandler(private val context: Context) : CommandHandler {
         "perform_system_action",
         "read_screen_contents",
         "click_at",
-        "swipe_gesture"
+        "swipe_gesture",
+        "teach_tap",
+        "show_tap_guide",
+        "teach_click",
+        "dismiss_teach_guide"
     )
 
     override suspend fun execute(
@@ -41,7 +48,7 @@ class AccessibilityHandler(private val context: Context) : CommandHandler {
                 if (ok) {
                     "စခရင်ပေါ်ရှိ \"$text\" ကို နှိပ်လိုက်ပါပြီ။"
                 } else {
-                    val currentScreenDump = service.dumpScreenContents()
+                    val currentScreenDump = service.getLiveScreenContents()
                     "စခရင်ပေါ်တွင် \"$text\" ကို တိုက်ရိုက် ရှာမတွေ့ပါ။ စခရင်ပေါ်ရှိ လက်ရှိအရာများ:\n$currentScreenDump"
                 }
             }
@@ -62,9 +69,17 @@ class AccessibilityHandler(private val context: Context) : CommandHandler {
                     } else "Invalid coordinates"
                 } else {
                     val text = target ?: value ?: return@withContext "နှစ်ချက်နှိပ်မည့် အရာ ပြောပေးပါ။"
-                    service.clickText(text)
-                    service.clickText(text)
-                    "\"$text\" ကို နှစ်ချက် နှိပ်လိုက်ပါပြီ။"
+                    val firstOk = service.clickText(text)
+                    if (!firstOk) {
+                        val currentScreenDump = service.getLiveScreenContents()
+                        return@withContext "စခရင်ပေါ်တွင် \"$text\" ကို ရှာမတွေ့သဖြင့် နှစ်ချက်နှိပ်ရန် မအောင်မြင်ပါ။\n$currentScreenDump"
+                    }
+                    delay(120L)
+                    val secondOk = service.clickText(text)
+                    when {
+                        secondOk -> "\"$text\" ကို နှစ်ချက် နှိပ်လိုက်ပါပြီ။"
+                        else -> "\"$text\" ကို ပထမတစ်ချက်သာ နှိပ်နိုင်ခဲ့ပြီး ဒုတိယတစ်ချက် မအောင်မြင်ပါ။"
+                    }
                 }
             }
             "scroll_screen" -> {
@@ -113,7 +128,7 @@ class AccessibilityHandler(private val context: Context) : CommandHandler {
                 else "$actionMy လုပ်ဆောင်ရန် မအောင်မြင်ပါ။"
             }
             "read_screen_contents" -> {
-                service.dumpScreenContents()
+                service.getLiveScreenContents()
             }
             "click_at" -> {
                 val coords = (target ?: value)?.split(",")
@@ -146,6 +161,43 @@ class AccessibilityHandler(private val context: Context) : CommandHandler {
                 } else {
                     "Invalid coordinates provided. Use format startX,startY,endX,endY"
                 }
+            }
+            "teach_tap", "show_tap_guide", "teach_click" -> {
+                val rawTarget = target?.trim()?.takeIf { it.isNotBlank() }
+                    ?: return@withContext "ဘယ်ခလုတ် သို့မဟုတ် ဘယ်နေရာကို ပြပေးရမလဲ ပြောပေးပါ။"
+                val element = service.resolveElement(rawTarget)
+                val coords = if (element != null && element.bounds.width() > 0 && element.bounds.height() > 0) {
+                    element.bounds.centerX().toFloat() to element.bounds.centerY().toFloat()
+                } else {
+                    service.resolveCoordinates(rawTarget)
+                }
+                if (coords == null) {
+                    val currentScreenDump = service.getLiveScreenContents()
+                    return@withContext "စခရင်ပေါ်တွင် \"$rawTarget\" နေရာကို ရှာမတွေ့ပါ။ စခရင်ပေါ်ရှိ လက်ရှိအရာများ:\n$currentScreenDump"
+                }
+                val displayLabel = element?.let {
+                    it.text.ifBlank { it.contentDesc ?: rawTarget }
+                } ?: rawTarget
+                val burmeseLabel = value?.takeIf { it.isNotBlank() }
+                    ?: "ဒီနေရာကို နှိပ်ပါ: ${displayLabel.take(28)}"
+                val shown = TeachModeOverlayController.show(
+                    context,
+                    TeachTarget(
+                        x = coords.first,
+                        y = coords.second,
+                        burmeseLabel = burmeseLabel,
+                        targetElementText = displayLabel
+                    )
+                )
+                if (shown) {
+                    "\"$displayLabel\" နေရာကို စခရင်ပေါ်မှာ စက်ဝိုင်းဝိုင်းပြီး ပြပေးထားပါပြီ။ အဲဒီနေရာကို နှိပ်လိုက်ပါ။"
+                } else {
+                    "စခရင်ပေါ် စက်ဝိုင်းပြနိုင်ရန် Settings > Draw over other apps ခွင့်ပြုချက် ဖွင့်ပေးပါ။ ($burmeseLabel နေရာ: ${coords.first.toInt()}, ${coords.second.toInt()})"
+                }
+            }
+            "dismiss_teach_guide" -> {
+                TeachModeOverlayController.dismiss()
+                "လမ်းညွှန်စက်ဝိုင်းကို ဖယ်ရှားလိုက်ပါပြီ။"
             }
             else -> null
         }
