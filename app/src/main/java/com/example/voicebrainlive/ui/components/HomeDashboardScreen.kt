@@ -212,10 +212,10 @@ fun HomeDashboardScreen(
 
         Spacer(Modifier.height(4.dp))
 
-        // ── 2. HERO VOICE CENTER (Arc-Reactor + Compact Fluid Orb + CTA) ──
+        // ── 2. HERO VOICE CENTER (Compact Arc-Reactor + Fluid Orb + CTA) ──
         Box(
             modifier = Modifier
-                .size(252.dp)
+                .size(168.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
@@ -231,12 +231,12 @@ fun HomeDashboardScreen(
         ) {
             JarvisArcReactorCore(
                 voiceStatus = voiceStatus,
-                modifier = Modifier.size(244.dp)
+                modifier = Modifier.size(160.dp)
             )
             AssistantFluidOrb(status = voiceStatus)
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
 
         // Primary Action Button (28dp Pill)
         val ctaText = when {
@@ -266,21 +266,14 @@ fun HomeDashboardScreen(
             enabled = !voiceBusy,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp),
-            shape = RoundedCornerShape(28.dp),
+                .heightIn(min = 48.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D42C8), contentColor = Color.White)
         ) {
             Text(ctaText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
 
-        // Wake word hint
-        Text(
-            text = if (wakeWordActive) "\"$wakePhraseLabel\" ဟု အသံဖြင့် ခေါ်၍ စေခိုင်းနိုင်ပါသည်"
-                   else "Wake Word ဖွင့်ထားပါက \"$wakePhraseLabel\" ဟု ခေါ်၍ စေခိုင်းနိုင်သည်",
-            color = VoiceBrainTextMuted,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
-        )
+        Spacer(Modifier.height(12.dp))
 
         // ── 3. SMART SEARCH / PROMPT INPUT BAR (Text Fallback) ──────────
         Surface(
@@ -342,7 +335,7 @@ fun HomeDashboardScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        // ── 3.5 AUTONOMOUS AI AGENT MISSIONS (1-Tap Jarvis Tasks) ──────
+        // ── 3.5 QUICK ACTIONS (1-Tap Jarvis Tasks) ───────────────────────
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -357,11 +350,7 @@ fun HomeDashboardScreen(
                 val cmd = "Garmin Connect စစ်ပြီး ကျန်းမာရေး အကြံပေးပါ"
                 onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
             }
-            AgentMissionChip("📰 AI News → Notion") {
-                val cmd = "AI technology news ရှာပြီး Notion ထဲ သိမ်းပေး"
-                onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
-            }
-            AgentMissionChip("📱 Screen Co-Pilot") {
+            AgentMissionChip("📱 Screen Read") {
                 val cmd = "ဒီစခရင်ပေါ်က အချက်အလက်တွေကို ဖတ်ပြပေး"
                 onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
             }
@@ -371,7 +360,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Live Agent Progress Card
+        // Live Agent Progress Card (with manual Stop control)
         AnimatedVisibility(visible = agentState.steps.isNotEmpty() || agentState.isRunning) {
             Surface(
                 modifier = Modifier
@@ -382,12 +371,42 @@ fun HomeDashboardScreen(
                 border = androidx.compose.foundation.BorderStroke(1.dp, VoiceBrainSecondary.copy(alpha = 0.5f))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        text = "🤖 ${agentState.goal.ifBlank { "Autonomous Agent" }} • ${agentState.phase.name}",
-                        color = VoiceBrainSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "🤖 ${agentState.goal.ifBlank { "Autonomous Agent" }} • ${agentState.phase.name}",
+                            color = VoiceBrainSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (agentState.isRunning) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable {
+                                        com.example.voicebrainlive.agent.AgentExecutionController.requestStop("အသုံးပြုသူက ရပ်တန့်လိုက်ပါသည်။")
+                                    },
+                                color = VoiceBrainError.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(50),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, VoiceBrainError.copy(alpha = 0.7f))
+                            ) {
+                                Text(
+                                    text = "⏹ ရပ်မည်",
+                                    color = Color(0xFFFCA5A5),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
                     agentState.steps.forEach { step ->
                         val icon = when (step.status) {
                             AgentProgressBus.StepStatus.DONE -> "✓"
@@ -408,17 +427,17 @@ fun HomeDashboardScreen(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
-
-        // ── 4. CONVERSATION PREVIEW / SUGGESTED PROMPTS CARD ─────────────
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = VoiceBrainSurface,
-            shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, VoiceBrainCardStroke)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                if (transcriptText.isNotBlank()) {
+        // ── 4. LIVE CONVERSATION PREVIEW (Shown only when transcript exists) ──
+        AnimatedVisibility(visible = transcriptText.isNotBlank()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                color = VoiceBrainSurface,
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, VoiceBrainCardStroke)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -446,30 +465,6 @@ fun HomeDashboardScreen(
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis
                     )
-                } else {
-                    // Suggested Prompts when idle
-                    Text(
-                        text = "အကြံပြု မေးခွန်းများ",
-                        color = VoiceBrainTextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SuggestionChip(
-                            label = "ဒီနေ့ ရာသီဥတု ဘယ်လိုလဲ?",
-                            onClick = { onTextSubmit("ဒီနေ့ ရာသီဥတု ဘယ်လိုလဲ?") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        SuggestionChip(
-                            label = "သတိပေးချက် အသစ်လုပ်မယ်",
-                            onClick = { onTextSubmit("သတိပေးချက် အသစ်လုပ်မယ်") },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
                 }
             }
         }
@@ -520,7 +515,7 @@ fun HomeDashboardScreen(
 
         if (pendingTasks.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                pendingTasks.take(4).forEach { task ->
+                pendingTasks.take(3).forEach { task ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -620,51 +615,34 @@ fun HomeDashboardScreen(
                 }
             }
         } else {
-            // Friendly Empty State Card
+            // Slim 1-line Empty State Row
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable { onViewAllTasks() },
-                color = VoiceBrainSurfaceSoft.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, VoiceBrainCardStroke.copy(alpha = 0.6f))
+                color = VoiceBrainSurfaceSoft.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, VoiceBrainCardStroke.copy(alpha = 0.4f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("📝", fontSize = 28.sp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "လက်ရှိ ခိုင်းထားသော အလုပ် မရှိသေးပါ",
-                            color = VoiceBrainText,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "အသံဖြင့် 'မနက် ၇ နာရီ နှိုးစက်ထားပေး' ဟု ခိုင်းနိုင်သည်",
-                            color = VoiceBrainTextMuted,
-                            fontSize = 11.sp
-                        )
-                    }
-                    Surface(
-                        color = VoiceBrainPrimary.copy(alpha = 0.25f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, VoiceBrainPrimary.copy(alpha = 0.5f))
-                    ) {
-                        Text(
-                            text = "+ အလုပ်သစ်",
-                            color = VoiceBrainPrimaryLight,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
+                    Text(
+                        text = "📝 ခိုင်းထားသော အလုပ် မရှိသေးပါ",
+                        color = VoiceBrainTextSecondary,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = "+ အသစ်ထည့်ရန် ➔",
+                        color = VoiceBrainPrimaryLight,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -731,31 +709,6 @@ fun HomeDashboardScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun SuggestionChip(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable { onClick() },
-        color = VoiceBrainSurfaceSoft,
-        shape = RoundedCornerShape(10.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, VoiceBrainCardStroke.copy(alpha = 0.4f))
-    ) {
-        Text(
-            text = "💡 $label",
-            color = VoiceBrainTextSecondary,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-        )
     }
 }
 

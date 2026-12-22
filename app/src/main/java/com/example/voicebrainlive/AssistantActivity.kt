@@ -255,15 +255,6 @@ class AssistantActivity : androidx.fragment.app.FragmentActivity(),
 
         val allGranted = permissionsNeeded.all { permissionManager.hasPermission(it) }
 
-        val optionalList = mutableListOf(
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.CALL_PHONE
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            optionalList.add(Manifest.permission.ANSWER_PHONE_CALLS)
-        }
-
         if (!allGranted) {
             val showRationale = permissionsNeeded.any { permissionManager.shouldShowRationale(it) }
             if (showRationale) {
@@ -271,8 +262,7 @@ class AssistantActivity : androidx.fragment.app.FragmentActivity(),
                     title = "ခွင့်ပြုချက်များ လိုအပ်ပါသည်",
                     message = "အသံအသုံးပြုရန် Microphone ခွင့်ပြုချက်နှင့် နိုတီဘားတွင် ပေါ်ရန် Notification ခွင့်ပြုချက် ပေးရန် လိုအပ်ပါသည်။",
                     onPositive = {
-                        val requestArray = (permissionsNeeded + optionalList).toSet().toTypedArray()
-                        requestPermissionLauncher.launch(requestArray)
+                        requestPermissionLauncher.launch(permissionsNeeded.toTypedArray())
                     },
                     onNegative = {
                         Toast.makeText(this, "လိုအပ်သော ခွင့်ပြုချက်များ မရရှိပါ", Toast.LENGTH_SHORT).show()
@@ -280,23 +270,12 @@ class AssistantActivity : androidx.fragment.app.FragmentActivity(),
                     }
                 )
             } else {
-                val requestArray = (permissionsNeeded + optionalList).toSet().toTypedArray()
-                requestPermissionLauncher.launch(requestArray)
+                requestPermissionLauncher.launch(permissionsNeeded.toTypedArray())
             }
         } else {
-            // Already has RECORD_AUDIO and POST_NOTIFICATIONS
+            // Already has RECORD_AUDIO and POST_NOTIFICATIONS; do not prompt for optional
+            // permissions during voice actions (features degrade gracefully or guide when needed).
             startAssistant()
-            
-            // Just-in-time check/request for optional ones:
-            val optionalPerms = mutableListOf<String>()
-            for (perm in optionalList) {
-                if (!permissionManager.hasPermission(perm)) {
-                    optionalPerms.add(perm)
-                }
-            }
-            if (optionalPerms.isNotEmpty()) {
-                requestPermissionLauncher.launch(optionalPerms.toTypedArray())
-            }
         }
     }
 

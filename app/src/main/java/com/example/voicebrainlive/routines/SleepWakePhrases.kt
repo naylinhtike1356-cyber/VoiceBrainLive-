@@ -12,10 +12,34 @@ object SleepWakePhrases {
     private val music="(?:သီချင်း|သီးချင်း|မီဒီယာ)(?:လေး)?(?:ကို)?"
     private val after=Regex("(?:(?:$music)?$duration(?:$music)?$stop|(?:$music)?$stop(?:$music)?$duration)")
     private val bedtime=Regex("(?:အိပ်တော့မယ်(?:ဆိုရင်)?)?(?:အိပ်ရာဝင်|အိပ်ချိန်)?$music(?:လေး)?ဖွင့်(?:ပေး)?(?:ပြီး|ပီး)$duration(?:$music)?$stop")
+    private val englishPlayThenStop = Regex("^(?:please\\s+)?play\\s+(?:bedtime\\s+)?(?:music|song|songs)\\s+(?:for\\s+)?([0-9]{1,3})\\s*(?:min(?:ute)?s?)\\s*(?:(?:and\\s+)?then|and)\\s*(?:stop|pause)(?:\\s+(?:music|it|playback))?$")
+    private val englishStopAfter = Regex("^(?:please\\s+)?(?:stop|pause)\\s+(?:the\\s+)?(?:music|playback)\\s+(?:in|after)\\s+([0-9]{1,3})\\s*(?:min(?:ute)?s?)$")
+    private fun normalizeEnglishNumberWords(raw: String): String {
+        val words = mapOf(
+            "one" to "1", "two" to "2", "three" to "3", "four" to "4", "five" to "5",
+            "six" to "6", "seven" to "7", "eight" to "8", "nine" to "9", "ten" to "10",
+            "fifteen" to "15", "twenty" to "20", "thirty" to "30", "forty-five" to "45",
+            "forty five" to "45", "sixty" to "60"
+        )
+        var out = raw
+        words.forEach { (w, d) -> out = out.replace(Regex("\\b$w\\b"), d) }
+        return out
+    }
     fun match(text:String):Triple<String,String?,String?>? {
         if(text.length !in 1..300)return null
         var s=Normalizer.normalize(text,Normalizer.Form.NFC).lowercase(Locale.ROOT).trim()
         if(no.containsMatchIn(s))return null
+        val englishNormalized = normalizeEnglishNumberWords(s).replace(Regex("[.!]+$"), "").replace(Regex("\\s+"), " ").trim()
+        englishPlayThenStop.matchEntire(englishNormalized)?.let {
+            val n = it.groupValues[1].toIntOrNull() ?: return null
+            if (n !in 1..180) return null
+            return Triple("start_bedtime_music", if (englishNormalized.contains("bedtime")) "bedtime" else "resume", n.toString())
+        }
+        englishStopAfter.matchEntire(englishNormalized)?.let {
+            val n = it.groupValues[1].toIntOrNull() ?: return null
+            if (n !in 1..180) return null
+            return Triple("set_music_sleep_timer", null, n.toString())
+        }
         s=s.removePrefix("ကျေးဇူးပြုပြီး").trim().trimEnd('။','.','!').trim()
         s=suffix.replace(s,"").replace(Regex("\\s+"),"")
             .map{if(it in '၀'..'၉')'0'+(it-'၀')else it}.joinToString("")

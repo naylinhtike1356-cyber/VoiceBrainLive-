@@ -29,38 +29,72 @@ object ActionTargetResolver {
     }
 
     private data class PhoneTarget(val number: String, val id: String, val label: String, val revision: Long = 0)
+    private fun parseQuickIndex(raw: String): Int? {
+        val cleaned = raw.trim().lowercase(java.util.Locale.ROOT)
+            .replace("၀", "0").replace("၁", "1").replace("၂", "2")
+            .replace("၃", "3").replace("၄", "4").replace("၅", "5")
+            .replace("၆", "6").replace("၇", "7").replace("၈", "8").replace("၉", "9")
+            .replace(Regex("^(?:number|no\\.?|နံပါတ်|အမှတ်)\\s*"), "")
+            .trim()
+        return cleaned.toIntOrNull()?.takeIf { it >= 1 }
+    }
+
     private fun resolvePhone(context: Context, raw: String, allowAlias: Boolean = true): PhoneTarget? {
-        phone(raw)?.let { return PhoneTarget(it, "tel:$it", raw) }
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return null
+        phone(trimmed)?.let { return PhoneTarget(it, "tel:$it", trimmed) }
         val prefs = context.getSharedPreferences("quick_contacts", Context.MODE_PRIVATE)
-        val captured = QuickContactStore.snapshot(prefs, raw)
+        val captured = QuickContactStore.snapshot(prefs, trimmed)
         val quick = captured.keys.entries.toList()
         if (quick.size == 1) {
             val number = phone(quick.single().value as? String ?: return null) ?: return null
-            return PhoneTarget(number, "quick:${quick.single().key}:$number", raw, captured.revision)
+            return PhoneTarget(number, "quick:${quick.single().key}:$number", trimmed, captured.revision)
         }
         if (quick.isNotEmpty()) return null
-        val legacy = QuickContactStore.snapshot(context.getSharedPreferences("voice_contacts", Context.MODE_PRIVATE), raw)
+        parseQuickIndex(trimmed)?.let { index ->
+            val sortedQuick = prefs.all.entries
+                .filter { it.value is String }
+                .sortedBy { it.key }
+            if (index in 1..sortedQuick.size) {
+                val entry = sortedQuick[index - 1]
+                val number = phone(entry.value as String) ?: return null
+                val indexedSnapshot = QuickContactStore.snapshot(prefs, entry.key)
+                return PhoneTarget(number, "quick:${entry.key}:$number", "${entry.key} (#$index)", indexedSnapshot.revision)
+            }
+        }
+        val legacy = QuickContactStore.snapshot(context.getSharedPreferences("voice_contacts", Context.MODE_PRIVATE), trimmed)
         if (legacy.keys.isNotEmpty()) {
             val entry = legacy.keys.entries.singleOrNull() ?: return null
             val number = phone(entry.value as? String ?: return null) ?: return null
-            return PhoneTarget(number, "legacy:${entry.key}:$number", raw, legacy.revision)
+            return PhoneTarget(number, "legacy:${entry.key}:$number", trimmed, legacy.revision)
         }
         val matches = mutableListOf<PhoneTarget>()
-        if (permission(context, Manifest.permission.READ_CONTACTS)) context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} = ?", arrayOf(raw), null)?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val number = phone(cursor.getString(1)) ?: continue
-                matches += PhoneTarget(number, "contact:${cursor.getLong(0)}:$number", raw)
+        if (permission(context, Manifest.permission.READ_CONTACTS)) {
+            val displayNameCol = ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID, displayNameCol, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val displayName = cursor.getString(1)?.trim() ?: continue
+                    if (!displayName.equals(trimmed, ignoreCase = true)) continue
+                    val number = phone(cursor.getString(2) ?: continue) ?: continue
+                    matches += PhoneTarget(number, "contact:${cursor.getLong(0)}:$number", displayName)
+                }
             }
         }
-        if (matches.isNotEmpty()) return matches.distinct().singleOrNull()
+        if (matches.isNotEmpty()) {
+            val distinctNumbers = matches.map { it.number }.distinct()
+            if (distinctNumbers.size == 1) return matches.first()
+            return null
+        }
         // A learned alias is a resolution hint, never an execution approval. It must still
         // resolve uniquely, appear in the preview and resolve identically at execution.
         if (allowAlias) {
-            val alias = com.example.voicebrainlive.memory.BehaviorMemory.getRememberedCallAlias(context, raw)
-            if (alias != null && alias != raw) {
-                return resolvePhone(context, alias, false)?.let { it.copy(label = "$raw → ${it.label}") }
+            val alias = com.example.voicebrainlive.memory.BehaviorMemory.getRememberedCallAlias(context, trimmed)
+            if (alias != null && !alias.equals(trimmed, ignoreCase = true)) {
+                return resolvePhone(context, alias, false)?.let { it.copy(label = "$trimmed → ${it.label}") }
             }
         }
         return null

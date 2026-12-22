@@ -39,8 +39,8 @@ android {
         applicationId = "com.example.voicebrainlive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.7.5"
+        versionCode = 31
+        versionName = "1.7.6"
         buildConfigField("boolean", "PRIVATE_TEST_BUILD", "false")
         // Dedicated VoiceBrainLive release origin. Never fall back to Smart Salary.
         val updateBaseUrl = getLocalProperty("UPDATE_BASE_URL", "https://voicebrainlive.vercel.app")

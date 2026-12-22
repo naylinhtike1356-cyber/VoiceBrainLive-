@@ -6,6 +6,12 @@ import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
 import com.example.voicebrainlive.MainActivity
+import com.example.voicebrainlive.usecases.AutomationCommandRunner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * When routine alarm fires: start RoutineSpeakerService to execute actions / speak message.
@@ -68,7 +74,11 @@ class RoutineReceiver : BroadcastReceiver() {
             }
         } catch (blocked: IllegalStateException) {
             // Android 12+ may reject an inexact alarm's background FGS start.
-            onStartBlocked(context, id, isPre)
+            if (routine != null && !isPre) {
+                executeFallbackInReceiver(context, routine)
+            } else {
+                onStartBlocked(context, id, isPre)
+            }
         } catch (blocked: SecurityException) {
             onStartBlocked(context, id, isPre)
         } finally {
@@ -76,6 +86,31 @@ class RoutineReceiver : BroadcastReceiver() {
             if (routine != null && !isPre) {
                 runCatching { RoutineScheduler.schedule(context, routine) }
                     .onFailure { android.util.Log.w("RoutineReceiver", "Could not schedule next routine occurrence", it) }
+            }
+        }
+    }
+
+    private fun executeFallbackInReceiver(context: Context, routine: RoutineStorage.RoutineItem) {
+        val pending = goAsync()
+        val appContext = context.applicationContext ?: context
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val result = withTimeout(8_000L) {
+                    AutomationCommandRunner(appContext).run(routine)
+                }
+                if (AutomationExecutionLedger.classify(result) in setOf(
+                        AutomationExecutionLedger.Result.BLOCKED,
+                        AutomationExecutionLedger.Result.FAILED,
+                        AutomationExecutionLedger.Result.PARTIAL
+                    )
+                ) {
+                    com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(appContext)
+                }
+            } catch (_: Exception) {
+                AutomationExecutionLedger.record(appContext, routine.id, AutomationExecutionLedger.Result.BLOCKED)
+                com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(appContext)
+            } finally {
+                pending.finish()
             }
         }
     }

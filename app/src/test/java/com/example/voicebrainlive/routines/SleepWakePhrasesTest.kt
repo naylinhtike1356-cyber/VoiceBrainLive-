@@ -47,4 +47,9 @@ class SleepWakePhrasesTest {
         input.finish();input.input("နှိုးစက်ထားပေး");assertEquals(Triple("set_alarm",null,null),input.recipe());assertFalse(SleepWakePhrases.matchesUserRecipe(input.recipe(),"set_alarm","07:00",null))
         input.input("x".repeat(400));input.input("၅ မိနစ်ကြာရင်သီချင်းပိတ်ပေး");assertNull(input.recipe())
     }
+    @Test fun englishTimedMusicPlayThenStopMapsToBoundedRecipe(){
+        assertEquals(Triple("start_bedtime_music","resume","5"),OfflineCommandMatcher.matchDirectAction("play music for five minutes then stop"))
+        assertEquals(Triple("start_bedtime_music","bedtime","30"),OfflineCommandMatcher.matchDirectAction("play bedtime music for 30 minutes and stop"))
+        assertEquals(Triple("set_music_sleep_timer",null,"5"),OfflineCommandMatcher.matchDirectAction("stop music in five minutes"))
+    }
 }

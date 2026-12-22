@@ -219,32 +219,73 @@ fun OverlayRobotCornerScreen(
     statusText: String,
     voiceStatus: VoiceStatus,
     theme: BubblePrefs.BubbleTheme = BubblePrefs.BubbleTheme.PYIT_TINE_HTAUNG,
+    captionText: String = "",
     onExpand: () -> Unit
 ) {
-    // A sleek, minimal layout showing the selected avatar floating in the corner
-    Box(
+    val isEngaged = voiceStatus != VoiceStatus.IDLE
+    val avatarSize by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (isEngaged) 58.dp else 46.dp,
+        animationSpec = androidx.compose.animation.core.tween(240),
+        label = "cornerAvatarSize"
+    )
+    val displayCaption = when {
+        captionText.isNotBlank() && isEngaged -> captionText
+        voiceStatus == VoiceStatus.LISTENING -> "နားထောင်နေသည်..."
+        voiceStatus == VoiceStatus.PROCESSING -> "စဉ်းစားနေသည်..."
+        voiceStatus == VoiceStatus.SPEAKING -> "ဖြေကြားနေသည်..."
+        else -> ""
+    }
+
+    Row(
         modifier = Modifier
             .clickable { onExpand() }
-            .padding(12.dp),
-        contentAlignment = Alignment.Center
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        when (theme) {
-            BubblePrefs.BubbleTheme.ROBOT -> {
-                AnimatedRobotAvatar(
-                    status = voiceStatus,
-                    modifier = Modifier.size(56.dp)
-                )
+        Box(
+            modifier = Modifier.size(avatarSize),
+            contentAlignment = Alignment.Center
+        ) {
+            when (theme) {
+                BubblePrefs.BubbleTheme.ROBOT -> {
+                    AnimatedRobotAvatar(
+                        status = voiceStatus,
+                        modifier = Modifier.size(avatarSize)
+                    )
+                }
+                BubblePrefs.BubbleTheme.NEON_ORB -> {
+                    AnimatedNeonOrbAvatar(
+                        status = voiceStatus,
+                        modifier = Modifier.size(avatarSize)
+                    )
+                }
+                else -> {
+                    AnimatedPyitTineHtaungAvatar(
+                        status = voiceStatus,
+                        modifier = Modifier.size(avatarSize)
+                    )
+                }
             }
-            BubblePrefs.BubbleTheme.NEON_ORB -> {
-                AnimatedNeonOrbAvatar(
-                    status = voiceStatus,
-                    modifier = Modifier.size(56.dp)
+        }
+        if (displayCaption.isNotBlank()) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Surface(
+                color = Color(0xFF0A1124).copy(alpha = 0.90f),
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    Color(0xFF38BDF8).copy(alpha = 0.45f)
                 )
-            }
-            else -> {
-                AnimatedPyitTineHtaungAvatar(
-                    status = voiceStatus,
-                    modifier = Modifier.size(56.dp)
+            ) {
+                Text(
+                    text = displayCaption,
+                    color = Color(0xFFE2E8F0),
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .widthIn(max = 168.dp)
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
                 )
             }
         }

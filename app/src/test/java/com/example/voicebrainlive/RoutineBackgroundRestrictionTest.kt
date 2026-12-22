@@ -36,4 +36,39 @@ class RoutineBackgroundRestrictionTest {
             assertNotNull(notice.contentIntent)
         }
     }
+
+    @Test fun savedSilentRoutineExecutesViaFallbackWhenBackgroundFgsBlocked() {
+        val app = RuntimeEnvironment.getApplication()
+        val saved = com.example.voicebrainlive.routines.RoutineStorage.add(
+            context = app,
+            type = "command",
+            hour = 9,
+            minute = 0,
+            message = "turn_on_flashlight",
+            useLiveAgent = false
+        )
+        val context = object : ContextWrapper(app) {
+            override fun startForegroundService(service: Intent): android.content.ComponentName? {
+                throw IllegalStateException("background FGS blocked")
+            }
+        }
+        RoutineReceiver().onReceive(
+            context,
+            Intent(RoutineReceiver.ACTION_ROUTINE)
+                .putExtra(MainActivity.EXTRA_AUTOMATION_ID, saved.id)
+                .putExtra(MainActivity.EXTRA_AUTOMATION_TYPE, saved.type)
+                .putExtra(MainActivity.EXTRA_AUTOMATION_MESSAGE, saved.message)
+                .putExtra(MainActivity.EXTRA_AUTOMATION_SPEAK, false)
+        )
+        // Wait briefly for goAsync coroutine to record outcome
+        val deadline = System.currentTimeMillis() + 3_000L
+        var lastResult: com.example.voicebrainlive.routines.AutomationExecutionLedger.Result? = null
+        while (System.currentTimeMillis() < deadline) {
+            lastResult = com.example.voicebrainlive.routines.AutomationExecutionLedger.lastResult(app, saved.id)
+            if (lastResult != null) break
+            Thread.sleep(50)
+        }
+        assertNotNull(lastResult)
+        assertNotEquals(com.example.voicebrainlive.routines.AutomationExecutionLedger.Result.BLOCKED, lastResult)
+    }
 }

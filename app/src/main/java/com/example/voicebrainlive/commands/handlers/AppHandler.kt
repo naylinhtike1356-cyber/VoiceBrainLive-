@@ -31,6 +31,8 @@ class AppHandler(
         
         private val APP_PACKAGES = mapOf(
             "youtube" to "com.google.android.youtube",
+            "youtube_music" to "com.google.android.apps.youtube.music",
+            "yt_music" to "com.google.android.apps.youtube.music",
             "spotify" to "com.spotify.music",
             "music" to "com.spotify.music",
             "chrome" to "com.android.chrome",
@@ -128,12 +130,21 @@ class AppHandler(
         
         private val APP_PACKAGE_ALTERNATIVES = mapOf(
             "com.spotify.music" to listOf("com.google.android.apps.youtube.music", "com.google.android.music", "com.samsung.android.music"),
+            "com.google.android.apps.youtube.music" to listOf("com.google.android.youtube"),
             "com.android.camera" to listOf("com.sec.android.app.camera", "com.samsung.android.camera"),
             "com.google.android.dialer" to listOf("com.samsung.android.dialer", "com.android.dialer"),
             "com.google.android.apps.messaging" to listOf("com.samsung.android.messaging", "com.android.mms"),
             "com.android.settings" to listOf("com.android.settings", "com.samsung.android.settings"),
             "com.google.android.youtube" to listOf("com.google.android.apps.youtube.kids"),
-            "org.telegram.messenger" to listOf("org.telegram.plus", "org.telegram.BifToN")
+            "org.telegram.messenger" to listOf("org.telegram.plus", "org.telegram.BifToN"),
+            "com.google.android.deskclock" to listOf("com.sec.android.app.clockpackage"),
+            "com.google.android.calendar" to listOf("com.samsung.android.calendar"),
+            "com.google.android.apps.photos" to listOf("com.sec.android.gallery3d"),
+            "com.google.android.calculator" to listOf("com.sec.android.app.popupcalculator"),
+            "com.google.android.apps.nbu.files" to listOf("com.sec.android.app.myfiles"),
+            "com.google.android.keep" to listOf("com.samsung.android.app.notes"),
+            "com.android.chrome" to listOf("com.sec.android.app.sbrowser"),
+            "com.google.android.contacts" to listOf("com.samsung.android.app.contacts")
         )
     }
 
@@ -173,7 +184,8 @@ class AppHandler(
             return "Please tell me which app to open"
         }
         
-        if (target.lowercase().contains("youtube")) {
+        val lowerTarget = target.lowercase().trim()
+        if (lowerTarget == "youtube" || lowerTarget == "ယူကျူ့" || lowerTarget == "ယူကျု" || lowerTarget == "ယူကျုပ်") {
             return openYouTube(null)
         }
         

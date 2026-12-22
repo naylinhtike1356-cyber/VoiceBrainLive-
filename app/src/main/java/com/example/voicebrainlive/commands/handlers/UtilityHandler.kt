@@ -246,7 +246,7 @@ class UtilityHandler(
 
             // Notes
 
-            "save_note", "add_note" -> saveNote(target ?: "", value)
+            "save_note", "add_note" -> saveNote(target, value)
 
             "read_notes", "list_notes", "show_notes" -> readNotes()
 
@@ -1782,7 +1782,7 @@ class UtilityHandler(
 
                     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pending)
 
-                    return "သတိပေးချက် ထားပြီးပါပြီ။ $message — $label"
+                    return "သတိပေးချက် ထားပြီးပါပြီ။ $message — $label (Exact Alarm ခွင့်ပြုချက် မဖွင့်ထားသဖြင့် အချိန်အနည်းငယ် နောက်ကျနိုင်ပါသည်)"
 
                 }
 
@@ -2058,9 +2058,49 @@ class UtilityHandler(
 
     // ===== NOTES =====
 
-    private suspend fun saveNote(content: String, category: String? = null): String {
+    private suspend fun saveNote(rawTarget: String?, rawValue: String?): String {
 
-        if (content.isBlank()) return "Please tell me what to note"
+        val t = rawTarget?.trim().orEmpty()
+
+        val v = rawValue?.trim().orEmpty()
+
+        val knownCategories = setOf("idea", "korean", "work", "quick note")
+
+        val isValueCategory = v.isNotBlank() && knownCategories.any { v.equals(it, ignoreCase = true) }
+
+        val content: String
+
+        val category: String?
+
+        when {
+
+            t.isBlank() && v.isBlank() -> return "Please tell me what to note"
+
+            t.isBlank() -> {
+
+                content = v
+
+                category = null
+
+            }
+
+            v.isBlank() || isValueCategory -> {
+
+                content = t
+
+                category = v.takeIf { it.isNotBlank() }
+
+            }
+
+            else -> {
+
+                content = "$t: $v"
+
+                category = null
+
+            }
+
+        }
 
         val timestamp = System.currentTimeMillis()
 
@@ -2309,6 +2349,7 @@ class UtilityHandler(
             }
 
             val hourMatch = Regex("(\\d{1,2})\\s*နာရီ").find(normalized)
+                ?: Regex("\\b(\\d{1,2})\\s*(am|pm|o'?clock)\\b", RegexOption.IGNORE_CASE).find(normalized)
 
             val minMatch = Regex("(\\d{1,2})\\s*မိနစ်").find(normalized)
 
@@ -2322,7 +2363,15 @@ class UtilityHandler(
 
                 var h = hour.coerceIn(0, 23)
 
+                val isPM = normalized.contains("pm", ignoreCase = true)
+
+                val isAM = normalized.contains("am", ignoreCase = true)
+
                 when {
+
+                    isPM && h in 1..11 -> h += 12
+
+                    isAM && h == 12 -> h = 0
 
                     (normalized.contains("မနက်") || normalized.contains("နံနက်")) && h < 12 -> { }
 

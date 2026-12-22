@@ -1190,15 +1190,18 @@ class VoiceLiveService : Service() {
                 setViewTreeViewModelStoreOwner(composeLifecycleOwner)
                 setContent {
                     val status = currentStatusText
+                    val transcript = lastTranscriptText
                     val voiceStatus = when {
                         status == "Listening..." -> VoiceStatus.LISTENING
                         status == "Speaking..." -> VoiceStatus.SPEAKING
-                        status == "Processing" || status == "Connecting..." -> VoiceStatus.PROCESSING
+                        status == "Processing..." || status == "Processing" || status == "Connecting..." -> VoiceStatus.PROCESSING
                         else -> VoiceStatus.IDLE
                     }
                     OverlayRobotCornerScreen(
                         statusText = status,
                         voiceStatus = voiceStatus,
+                        theme = BubblePrefs.getTheme(this@VoiceLiveService),
+                        captionText = transcript.ifBlank { status },
                         onExpand = { updateOverlay(OverlayState.CARD) }
                     )
                 }
