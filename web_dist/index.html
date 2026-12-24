@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="my">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VoiceBrainLive - နောက်ဆုံးဗားရှင်း ဒေါင်းလုပ်</title>
+    <link rel="icon" href="/icon.png" type="image/png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-hover: #1f242c;
+        --border: #30363d;
+        --text: #f0f6fc;
+        --text-muted: #8b949e;
+        --accent: #58a6ff;
+        --accent-gradient: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+        --accent-hover: #2ea043;
+        --tag-bg: rgba(56, 139, 253, 0.15);
+        --tag-text: #58a6ff;
+        --card-border: rgba(240, 246, 252, 0.1);
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f6f8fa;
+          --surface: #ffffff;
+          --surface-hover: #f3f4f6;
+          --border: #d0d7de;
+          --text: #1f2328;
+          --text-muted: #656d76;
+          --accent: #0969da;
+          --accent-gradient: linear-gradient(135deg, #1f883d 0%, #1a7f37 100%);
+          --accent-hover: #1a7f37;
+          --tag-bg: #ddf4ff;
+          --tag-text: #0969da;
+          --card-border: #d0d7de;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+        padding: 24px 16px 48px;
+      }
+
+      .container {
+        max-width: 860px;
+        margin: 0 auto;
+      }
+
+      .hero {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      }
+
+      @media (min-width: 640px) {
+        .hero-header {
+          display: flex;
+          align-items: center;
+          gap: 24px;
+        }
+      }
+
+      .app-icon {
+        width: 96px;
+        height: 96px;
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+        object-fit: cover;
+      }
+
+      .hero-content h1 {
+        font-size: clamp(26px, 4vw, 36px);
+        font-weight: 800;
+        letter-spacing: -0.5px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--tag-bg);
+        color: var(--tag-text);
+        font-size: 13px;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 20px;
+        margin-top: 6px;
+      }
+
+      .subtitle {
+        color: var(--text-muted);
+        font-size: 15px;
+        margin-top: 10px;
+        line-height: 1.65;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 8px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 14px 28px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        cursor: pointer;
+      }
+
+      .btn-primary {
+        background: var(--accent-gradient);
+        color: #ffffff;
+        border: none;
+        box-shadow: 0 4px 12px rgba(46, 160, 67, 0.3);
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(46, 160, 67, 0.4);
+      }
+
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+
+      .btn-secondary:hover {
+        background: var(--surface-hover);
+      }
+
+      .meta-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-top: 24px;
+      }
+
+      .meta-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 20px;
+      }
+
+      .meta-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 6px;
+      }
+
+      .meta-value {
+        font-size: 15px;
+        font-weight: 600;
+        word-break: break-all;
+      }
+
+      .section {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        margin-top: 24px;
+      }
+
+      .section h2 {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .feature-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .feature-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+      }
+
+      .feature-icon {
+        font-size: 20px;
+        line-height: 1.4;
+      }
+
+      .feature-text strong {
+        display: block;
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+
+      .feature-text span {
+        font-size: 14px;
+        color: var(--text-muted);
+      }
+
+      .footer {
+        text-align: center;
+        margin-top: 36px;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="hero">
+        <div class="hero-header">
+          <img class="app-icon" src="/icon.png" alt="VoiceBrainLive App Icon" />
+          <div class="hero-content">
+            <h1>VoiceBrainLive</h1>
+            <div class="badge">
+              <span>●</span> <span id="current-release">နောက်ဆုံးထွက် ဗားရှင်း</span>
+            </div>
+            <p class="subtitle">
+              မြန်မာလို ခိုင်းစေနိုင်တဲ့ Android လက်ထောက်။ နေ့စဉ်လုပ်စရာတွေကို အချိန်သတ်မှတ်ပြီး အသိပေးစာတွေကို ကိုယ်ကြိုက်တဲ့ပုံစံနဲ့ နားထောင်ပါ။
+            </p>
+          </div>
+        </div>
+        <div class="actions">
+          <a id="download" class="btn btn-primary" href="https://github.com/naylinhtike1356-cyber/VoiceBrainLive-/releases/latest/download/VoiceBrainLive.apk" download>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span id="download-label">APK ဒေါင်းလုဒ်ရယူရန်</span>
+          </a>
+          <a class="btn btn-secondary" href="/release.json" target="_blank">
+            Release Info (JSON)
+          </a>
+        </div>
+      </header>
+
+      <section class="meta-grid">
+        <div class="meta-card">
+          <div class="meta-label">Version Code & Name</div>
+          <div class="meta-value" id="version">—</div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">File Size</div>
+          <div class="meta-value" id="size">—</div>
+        </div>
+        <div class="meta-card">
+          <div class="meta-label">Target Android SDK</div>
+          <div class="meta-value">Android 8.0 (API 26) ~ Android 15 (API 35)</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="meta-label">Integrity Verification (SHA-256)</div>
+        <div id="digest" class="meta-value" style="font-family: monospace; font-size: 13px; margin-top: 6px; padding: 10px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border);">
+          —
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>🚀 အဓိက ပါဝင်လာသော လုပ်ဆောင်ချက်များ</h2>
+        <ul class="feature-list">
+          <li class="feature-item">
+            <span class="feature-icon">🤖</span>
+            <div class="feature-text">
+              <strong>Gemini Live နဲ့ စက်ရုပ်လက်ထောက်</strong>
+              <span>စက်ရုပ်ရဲ့ မျက်နှာအမူအရာက နားထောင်နေချိန်၊ စဉ်းစားနေချိန်နဲ့ ဖြေနေချိန်အလိုက် ပြောင်းပါမယ်။ အသံ ၁၀ မျိုးနဲ့ ပြောဆိုပုံ ၄ မျိုးထဲက ရွေးပါ။</span>
+            </div>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">🔔</span>
+            <div class="feature-text">
+              <strong>နိုတီစာ ဖတ်ပြပုံ</strong>
+              <span>ရွေးထားတဲ့ app တွေက စာကို မြန်မာလို အကျဉ်းချုပ် ဒါမှမဟုတ် မူရင်းအတိုင်း စာလုံးရေ ၄၈၀ အထိ ဖတ်ဖို့ ရွေးနိုင်ပါတယ်။ အသံဖတ်ဖို့ စာသားကို Gemini ဆီ ပို့ပါတယ်။</span>
+            </div>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">📞</span>
+            <div class="feature-text">
+              <strong>ဖုန်းခေါ်ခြင်းနဲ့ SMS</strong>
+              <span>နံပါတ်နဲ့ စာသားကို အရင်စစ်ပြီး အတည်ပြုနိုင်ပါတယ်။ ဖုန်းခေါ်ဆိုဖို့နဲ့ SMS ပို့ဖို့ သက်ဆိုင်ရာ ခွင့်ပြုချက်လိုပါတယ်။</span>
+            </div>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">⏰</span>
+            <div class="feature-text">
+              <strong>စိတ်ကြိုက်အချိန်ဇယား</strong>
+              <span>ရုံးဖွင့်ရက်၊ စနေတနင်္ဂနွေ ဒါမှမဟုတ် ကိုယ်ရွေးထားတဲ့ ရက်တွေမှာ အလုပ်လုပ်ဖို့ ကြိုသတ်မှတ်ပါ။ နောက်တစ်ကြိမ် လုပ်မယ့်အချိန်ကို ပြန်စစ်နိုင်ပါတယ်။</span>
+            </div>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">📁</span>
+            <div class="feature-text">
+              <strong>အမိန့်စကားတွေကို မှတ်သားခြင်း</strong>
+              <span>သုံးနေကျ စကားတွေကို မှတ်ဉာဏ်ထဲမှာ ပြန်စစ်၊ အတည်ပြု၊ ဖျက်နိုင်ပါတယ်။ အမိန့်စကား သင်ယူမှုကို Settings မှာ ပိတ်နိုင်ပါတယ်။</span>
+            </div>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">🧸</span>
+            <div class="feature-text">
+              <strong>Messenger နဲ့ WhatsApp</strong>
+              <span>အတည်ပြုပြီးနောက် သက်ဆိုင်ရာ app မှာ စာကြမ်းဖွင့်ပေးပါမယ်။ လက်ခံသူကို ကိုယ်တိုင်ရွေးပြီး ပို့ပါ။</span>
+            </div>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">⚡</span>
+            <div class="feature-text">
+              <strong>အဆင့်များတဲ့အလုပ်တွေကို စီစဉ်ခြင်း</strong>
+              <span>ဖုန်းထဲမှာပဲ အဆင့်ခွဲနိုင်သလို Gemini မော်ဒယ်ကိုလည်း ရွေးနိုင်ပါတယ်။ Gemini သုံးရင် API key နဲ့ အင်တာနက်လိုပြီး ဝန်ဆောင်ခ ကျနိုင်ပါတယ်။</span>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <footer class="footer">
+        <p>VoiceBrainLive · Android</p>
+      </footer>
+      <script>
+        (async () => {
+          const field = id => document.getElementById(id)
+          try {
+            const response = await fetch('/release.json', { cache: 'no-store' })
+            if (!response.ok) throw new Error()
+            const { app, androidVersionName: version, androidVersionCode: build, apk, apkBytes, apkSha256 } = await response.json()
+            if (app !== 'VoiceBrainLive' || !/^\d+\.\d+\.\d+$/.test(version) ||
+                !Number.isSafeInteger(build) || apk !== 'VoiceBrainLive-v' + version + '-' + build + '.apk' ||
+                !Number.isSafeInteger(apkBytes) || apkBytes < 1 || !/^[a-fA-F0-9]{64}$/.test(apkSha256)) throw new Error()
+            const mb = (apkBytes / 1048576).toFixed(2) + ' MB'
+            field('current-release').textContent = 'ဗားရှင်း ' + version + ' · Build ' + build
+            field('version').textContent = 'v' + version + ' (' + build + ')'
+            field('size').textContent = apkBytes.toLocaleString('en-US') + ' bytes (' + mb + ')'
+            field('digest').textContent = apkSha256
+            field('download').href = '/' + apk
+            field('download-label').textContent = 'APK ဒေါင်းလုဒ်ရယူရန် (' + mb + ')'
+          } catch {
+            field('current-release').textContent = 'GitHub Releases မှ ဒေါင်းလုဒ်ရယူပါ'
+          }
+        })()
+      </script>
+    </div>
+  </body>
+</html>

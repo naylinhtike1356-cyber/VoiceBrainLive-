@@ -75,16 +75,23 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     private var lastVoiceFastPathAt = 0L
 
     fun sendTextInput(text: String) {
-        currentUserInput = if (com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null) "ခေါ်ဆိုရန် အတည်ပြုချက်" else "⌨️ $text"
+        val message = com.example.voicebrainlive.commands.ReviewedMessageInput.target(text) != null
+        currentUserInput = when {
+            message -> "စာပို့ရန် အတည်ပြုချက်"
+            com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null -> "ခေါ်ဆိုရန် အတည်ပြုချက်"
+            else -> "⌨️ $text"
+        }
         val service = VoiceLiveService.instance
         if (service != null) {
             service.sendTextInput(text)
         } else {
             val hasRoutine = com.example.voicebrainlive.routines.RoutineStorage.matchingVoiceRoutines(app, text).isNotEmpty()
-            if (hasRoutine || OfflineCommandMatcher.matchDirectAction(text) != null || com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null || com.example.voicebrainlive.commands.CompoundCommandExecutor.parseSteps(text) != null) {
+            if (message || hasRoutine || OfflineCommandMatcher.matchDirectAction(text) != null || com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null || com.example.voicebrainlive.commands.CompoundCommandExecutor.parseSteps(text) != null) {
                 val executor = phoneExecutor
                 viewModelScope.launch {
                     val result = com.example.voicebrainlive.usecases.AutomationCommandRunner(app).runVoiceRoutine(text)
+                        ?: com.example.voicebrainlive.commands.ReviewedMessageInput.execute(text,
+                        { phoneExecutor === executor }, executor::executeAsync)
                         ?: com.example.voicebrainlive.commands.ReviewedCallInput.execute(text,
                         { phoneExecutor === executor }, executor::executeAsync) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(text,
                         { phoneExecutor === executor }, executor::executeAsync) ?: com.example.voicebrainlive.commands.CompoundCommandExecutor.execute(text,

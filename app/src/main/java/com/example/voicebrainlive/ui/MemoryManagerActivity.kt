@@ -255,9 +255,11 @@ class MemoryManagerActivity : AppCompatActivity() {
                             id = "habit_${pattern.phrase}",
                             category = MemoryCategory.HABIT,
                             title = "\"${pattern.phrase}\"",
-                            content = "$desc • တိကျမှု: ${pattern.confidence}% (အသုံးပြုမှု ${pattern.hits} ကြိမ်)",
+                            content = "$desc • ${pattern.hits} ကြိမ် • " + if (pattern.confirmed) "အတည်ပြုပြီး" else "ပြန်စစ်ရန်",
                             rawKey = pattern.phrase,
-                            isEditable = false,
+                            shortcut = pattern,
+                            isEditable = !pattern.confirmed && pattern.commandType != "run_macro" &&
+                                IntentPatternLearner.supportsShortcut(pattern.commandType),
                             source = "Learned intent",
                             confidencePercent = pattern.confidence,
                             expiryAt = null
@@ -383,6 +385,21 @@ class MemoryManagerActivity : AppCompatActivity() {
     }
 
     private fun showEditMemoryDialog(item: UnifiedMemoryItem) {
+        item.shortcut?.let { shortcut ->
+            AlertDialog.Builder(this)
+                .setTitle("အမိန့်စကား အတည်ပြုရန်")
+                .setMessage("${item.title}\n${item.content}\n\nဒီစကားအတိုင်း ပြောရင် ဒီလုပ်ဆောင်ချက်ကို အမြန်သုံးပါမယ်။ အတည်ပြုထားတဲ့ စကားနဲ့ လုပ်ဆောင်ချက်ကို နောက်စကားဝိုင်းမှာ Gemini ဆီ ပို့နိုင်ပါတယ်။")
+                .setPositiveButton("အတည်ပြုမယ်") { _, _ ->
+                    lifecycleScope.launch {
+                        val ok = withContext(Dispatchers.IO) {
+                            IntentPatternLearner.approveReviewed(this@MemoryManagerActivity, shortcut)
+                        }
+                        Toast.makeText(this@MemoryManagerActivity, if (ok) "အတည်ပြုပြီးပါပြီ" else "သင်ယူမှု ဖွင့်ထားပြီး အချက်အလက် မှန်မမှန် ပြန်စစ်ပါ", Toast.LENGTH_SHORT).show()
+                        loadAllMemories()
+                    }
+                }.setNegativeButton("ပယ်ဖျက်မယ်", null).show()
+            return
+        }
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_edit_fact, null, false)
         val etKey = dialogView.findViewById<EditText>(R.id.etFactKey)
         val etValue = dialogView.findViewById<EditText>(R.id.etFactValue)

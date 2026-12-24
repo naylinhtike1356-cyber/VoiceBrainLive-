@@ -227,12 +227,14 @@ class HomeFragment : Fragment() {
 
     private fun loadPendingTasks(context: Context): List<com.example.voicebrainlive.ui.components.PendingTaskCardModel> {
         val list = mutableListOf<com.example.voicebrainlive.ui.components.PendingTaskCardModel>()
+        val deadlines = mutableMapOf<String, Long>()
         try {
             // 1. Reminders
             val reminders = ReminderHelper.getReminders(context)
                 .filter { !it.isPast }
                 .sortedBy { it.triggerTime }
             reminders.take(4).forEach { r ->
+                deadlines["rem_${r.id}"] = r.triggerTime
                 list.add(
                     com.example.voicebrainlive.ui.components.PendingTaskCardModel(
                         id = "rem_${r.id}",
@@ -250,11 +252,12 @@ class HomeFragment : Fragment() {
             // 2. Active Routines
             val routines = com.example.voicebrainlive.routines.RoutineStorage.getAll(context)
                 .filter { it.enabled }
-                .sortedBy { com.example.voicebrainlive.routines.RoutineScheduler.nextTriggerTime(it.hour, it.minute, it.dayOfWeek) }
+                .sortedBy { com.example.voicebrainlive.routines.RoutineScheduler.nextTriggerTime(it.hour, it.minute, it.repeatDays, it.dayOfWeek) }
             routines.take(3).forEach { rt ->
-                val nextTime = com.example.voicebrainlive.routines.RoutineScheduler.nextTriggerTime(rt.hour, rt.minute, rt.dayOfWeek)
+                val nextTime = com.example.voicebrainlive.routines.RoutineScheduler.nextTriggerTime(rt.hour, rt.minute, rt.repeatDays, rt.dayOfWeek)
+                deadlines["rt_${rt.id}"] = nextTime
                 val diffMin = ((nextTime - System.currentTimeMillis()) / 60_000).coerceAtLeast(0)
-                val timeStr = if (diffMin < 60) "နောက် $diffMin မိနစ်တွင်" else rt.timeLabel()
+                val timeStr = if (diffMin < 60) "နောက် $diffMin မိနစ်တွင်" else java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault()).format(java.util.Date(nextTime))
                 val icon = when (rt.type) {
                     "weather" -> "🌤️"
                     "music" -> "🎵"
@@ -283,7 +286,7 @@ class HomeFragment : Fragment() {
         } catch (e: Exception) {
             android.util.Log.e("HomeFragment", "loadPendingTasks", e)
         }
-        return list
+        return list.sortedBy { deadlines[it.id] ?: Long.MAX_VALUE }
     }
 
     private fun openNotionDatabase() {

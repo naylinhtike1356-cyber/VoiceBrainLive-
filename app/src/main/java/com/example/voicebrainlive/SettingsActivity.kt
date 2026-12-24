@@ -1,5 +1,7 @@
 package com.example.voicebrainlive
 
+import com.example.voicebrainlive.gemini.AssistantOptions
+
 import android.Manifest
 import android.util.Base64
 import android.util.Log
@@ -63,6 +65,9 @@ class SettingsActivity : FragmentActivity() {
         private const val PREFS_NAME = "secure_settings"
         const val KEY_GEMINI_API = "gemini_api_key"
         const val KEY_GEMINI_MODEL = "gemini_model"
+        private const val KEY_PLANNER_MODEL = "planner_model"
+        private const val KEY_DELIVERY = "voice_delivery"
+        private const val KEY_READING_MODE = "notification_reading_mode"
         const val KEY_OPENAI_API = "openai_api_key"
         const val KEY_NOTION_TOKEN = "notion_token"
         const val KEY_NOTION_DATABASE_ID = "notion_database_id"
@@ -100,6 +105,15 @@ class SettingsActivity : FragmentActivity() {
             it.getStringSet(KEY_SELECTED_NOTIFICATION_APPS, defaults)?.toSet() ?: defaults
         }
         fun getNotificationAutoTimeoutSeconds(context: Context): Int = readSecure(context, 10) { it.getInt(KEY_NOTIFICATION_AUTO_TIMEOUT_SECONDS, 10) }
+        private fun option(context: Context, key: String, options: Map<String, String>): String {
+            val fallback = options.keys.first()
+            return readSecure(context, fallback) { prefs ->
+                prefs.getString(key, null)?.takeIf { it in options } ?: fallback
+            }
+        }
+        fun getNotificationReadingMode(context: Context) = option(context, KEY_READING_MODE, AssistantOptions.readingModes)
+        fun getVoiceDelivery(context: Context) = option(context, KEY_DELIVERY, AssistantOptions.styles)
+        fun getPlannerModel(context: Context) = option(context, KEY_PLANNER_MODEL, AssistantOptions.planners)
         fun isVadEnabled(context: Context): Boolean = readSecure(context, false) { it.getBoolean(KEY_VAD_ENABLED, false) }
         fun isVoiceProfileEnabled(context: Context): Boolean = readSecure(context, true) { it.getBoolean(KEY_VOICE_PROFILE_ENABLED, false) }
         fun isTestCallMode(context: Context): Boolean = readSecure(context, true) { it.getBoolean(KEY_TEST_CALL_MODE, false) }
@@ -234,32 +248,18 @@ class SettingsActivity : FragmentActivity() {
         val current = ThemeUtils.getTheme(this)
         spinner.setSelection(if (current == "light") 1 else 0)
 
-        val voiceSpinner = binding.spinnerVoice
-        val voices = listOf("Aoede", "Charon", "Fenrir", "Kore", "Puck", "Zephyr")
-        voiceSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, voices).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        fun bindChoice(view: android.widget.Spinner, options: Map<String, String>, selected: String) {
+            view.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options.values.toList()).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            view.setSelection(options.keys.indexOf(selected).coerceAtLeast(0))
         }
-        val savedVoice = securePrefs.getString(KEY_VOICE, "Aoede") ?: "Aoede"
-        val voiceIndex = voices.indexOf(savedVoice).coerceAtLeast(0)
-        voiceSpinner.setSelection(voiceIndex)
-
-        val modelSpinner = binding.spinnerGeminiModel
-        val models = listOf(
-            "Gemini Live 1 (GA / Default)",
-            "Gemini 4 Live",
-            "Gemini 3.1 Flash Live Preview"
-        )
-        val modelValues = listOf(
-            "models/gemini-live-1",
-            "models/gemini-4-live",
-            "models/gemini-3.1-flash-live-preview"
-        )
-        modelSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, models).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        val savedModel = getGeminiModel(this)
-        val modelIndex = modelValues.indexOf(savedModel).coerceAtLeast(0)
-        modelSpinner.setSelection(modelIndex)
+        bindChoice(binding.spinnerVoice, AssistantOptions.voices, getVoice(this))
+        bindChoice(binding.spinnerVoiceDelivery, AssistantOptions.styles, getVoiceDelivery(this))
+        bindChoice(binding.spinnerGeminiModel, AssistantOptions.liveModels, getGeminiModel(this))
+        bindChoice(binding.spinnerPlannerModel, AssistantOptions.planners, getPlannerModel(this))
+        bindChoice(binding.spinnerReadingMode, AssistantOptions.readingModes, getNotificationReadingMode(this))
+        binding.switchLearnCommands.isChecked = com.example.voicebrainlive.learning.IntentPatternLearner.enabled(this)
 
         binding.switchBubble.isChecked = BubblePrefs.isEnabled(this)
         binding.layoutBubbleTheme.visibility = if (binding.switchBubble.isChecked) View.VISIBLE else View.GONE
@@ -758,14 +758,10 @@ class SettingsActivity : FragmentActivity() {
         val messengerToken = binding.etMessengerToken.text.toString().trim()
         val messengerUserToken = binding.etMessengerUserToken.text.toString().trim()
         val theme = if (binding.spinnerTheme.selectedItemPosition == 1) "light" else "dark"
-        val voices = listOf("Aoede", "Charon", "Fenrir", "Kore", "Puck", "Zephyr")
-        val voice = voices.getOrElse(binding.spinnerVoice.selectedItemPosition) { "Aoede" }
-        val modelValues = listOf(
-            "models/gemini-live-1",
-            "models/gemini-4-live",
-            "models/gemini-3.1-flash-live-preview"
-        )
-        val geminiModel = modelValues.getOrElse(binding.spinnerGeminiModel.selectedItemPosition) { DEFAULT_MODEL }
+        fun android.widget.Spinner.choice(options: Map<String, String>) =
+            options.keys.elementAtOrNull(selectedItemPosition) ?: options.keys.first()
+        val voice = binding.spinnerVoice.choice(AssistantOptions.voices)
+        val geminiModel = binding.spinnerGeminiModel.choice(AssistantOptions.liveModels)
         val idleValues = listOf(0, 2, 5, 10)
         val idleMinutes = idleValues.getOrElse(binding.spinnerIdleTimeout.selectedItemPosition) { 0 }
         
@@ -790,6 +786,9 @@ class SettingsActivity : FragmentActivity() {
             putString(MessengerApiClient.PREF_MESSENGER_USER_TOKEN, messengerUserToken)
             putString(KEY_VOICE, voice)
             putString(KEY_GEMINI_MODEL, geminiModel)
+            putString(KEY_PLANNER_MODEL, binding.spinnerPlannerModel.choice(AssistantOptions.planners))
+            putString(KEY_DELIVERY, binding.spinnerVoiceDelivery.choice(AssistantOptions.styles))
+            putString(KEY_READING_MODE, binding.spinnerReadingMode.choice(AssistantOptions.readingModes))
             putBoolean(KEY_VOICE_PROFILE_ENABLED, binding.switchVoiceProfile.isChecked)
             putBoolean(KEY_SHOW_ERROR_DETAILS, binding.switchShowErrorDetails.isChecked)
             putBoolean(KEY_NOISY_ENV_MODE, binding.switchNoisyEnv.isChecked)
@@ -803,6 +802,7 @@ class SettingsActivity : FragmentActivity() {
         } }
 
         if (!saved) { showSecureStorageUnavailable(); return }
+        com.example.voicebrainlive.learning.IntentPatternLearner.setEnabled(this, binding.switchLearnCommands.isChecked)
         ThemeUtils.setTheme(this, theme)
 
         val customPhrase = binding.etCustomWakePhrase.text.toString().trim()
@@ -1069,7 +1069,7 @@ class SettingsActivity : FragmentActivity() {
         val granted = com.example.voicebrainlive.messenger.UnifiedNotificationListenerService
             .isNotificationAccessGranted(this)
         if (granted) {
-            binding.tvNotificationAccessStatus.text = "⬤ Granted — Notification reply ready"
+            binding.tvNotificationAccessStatus.text = "⬤ Notification ဖတ်ခွင့် ရထားပါတယ်"
             binding.tvNotificationAccessStatus.setTextColor(android.graphics.Color.parseColor("#44DD88"))
         } else {
             binding.tvNotificationAccessStatus.text = "⬤ Not granted — ဖွင့်ပေးပါ"

@@ -1,252 +1,149 @@
 package com.example.voicebrainlive.ui.components
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 
+internal val VoiceStatus.robotAccent: Color
+    get() = when (this) {
+        VoiceStatus.LISTENING -> Color(0xFF56E5FF) // Crisp Sky Cyan
+        VoiceStatus.SPEAKING -> Color(0xFFFF91BA) // Modern Rose
+        VoiceStatus.PROCESSING -> Color(0xFFFFCB69) // Warm Amber
+        VoiceStatus.IDLE -> Color(0xFFA7CBFF) // Cool Titanium
+    }
+
+/** One coordinate system for the small floating control and the large home companion. */
 @Composable
-fun AnimatedRobotAvatar(status: VoiceStatus, modifier: Modifier = Modifier) {
+fun AnimatedRobotAvatar(status: VoiceStatus, modifier: Modifier = Modifier, audioAmplitude: Float = 0f) {
     // Animations for eyes and aura
-    val infiniteTransition = rememberInfiniteTransition(label = "robot_animation")
-
-    val breathePulse by infiniteTransition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = LinearOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breathe"
+    val cycle by rememberInfiniteTransition(label = "robot").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4800, easing = LinearEasing)),
+        label = "breathing"
     )
-
-    val speakPulse by infiniteTransition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(250, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "speak"
-    )
-    
-    val processingRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "processing"
-    )
-
-    val techRingRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(10000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "tech_ring"
-    )
-
     // Smooth state transitions
-    val targetEyeHeight = when (status) {
-        VoiceStatus.LISTENING -> 24f
-        VoiceStatus.SPEAKING -> 18f
-        VoiceStatus.PROCESSING -> 14f
-        VoiceStatus.IDLE -> 15f
-    }
-    
-    val targetEyeWidth = when (status) {
-        VoiceStatus.LISTENING -> 19f
-        VoiceStatus.SPEAKING -> 20f
-        VoiceStatus.PROCESSING -> 16f
-        VoiceStatus.IDLE -> 15f
-    }
+    val tilt by animateFloatAsState(
+        when (status) {
+            VoiceStatus.LISTENING -> -7f
+            VoiceStatus.PROCESSING -> 5f
+            else -> 0f
+        },
+        tween(260), label = "headTilt"
+    )
+    val amplitude by rememberUpdatedState(audioAmplitude.coerceIn(0f, 1f))
+    val accent = status.robotAccent
 
-    val eyeHeight by animateFloatAsState(targetValue = targetEyeHeight, animationSpec = tween(260), label = "eyeH")
-    val eyeWidth by animateFloatAsState(targetValue = targetEyeWidth, animationSpec = tween(260), label = "eyeW")
-
-    val eyeColor = when (status) {
-        VoiceStatus.LISTENING -> Color(0xFF38BDF8) // Crisp Sky Cyan
-        VoiceStatus.SPEAKING -> Color(0xFFF43F5E) // Modern Rose
-        VoiceStatus.PROCESSING -> Color(0xFFFBBF24) // Warm Amber
-        VoiceStatus.IDLE -> Color(0xFF94A3B8) // Cool Titanium
-    }
-
-    Canvas(modifier = modifier.size(64.dp)) {
-        val center = Offset(size.width / 2, size.height / 2 + size.height * 0.03f)
-        val radius = size.width / 2.35f * if (status == VoiceStatus.IDLE || status == VoiceStatus.LISTENING) breathePulse else 1f
-
-        // Subtle antenna / sensor crown for recognizable robot silhouette
-        val antennaBaseY = center.y - radius
-        val antennaTopY = antennaBaseY - radius * 0.22f
-        drawLine(
-            color = Color(0xFF64748B),
-            start = Offset(center.x, antennaBaseY + 2f),
-            end = Offset(center.x, antennaTopY),
-            strokeWidth = (radius * 0.08f).coerceAtLeast(2f)
+    // Cache shaders and read the clock only at draw time. Animation never recomposes Home.
+    Spacer(modifier.size(64.dp).drawWithCache {
+        val unit = size.minDimension / 100f
+        val enamel = Brush.linearGradient(
+            0f to Color.White, 0.40f to Color(0xFFDFEDFF), 0.78f to Color(0xFFA5BCE5),
+            1f to Color(0xFF718BE6), start = Offset(30f, 21f), end = Offset(64f, 72f)
         )
-        drawCircle(
-            color = eyeColor,
-            radius = (radius * 0.10f).coerceAtLeast(2.5f),
-            center = Offset(center.x, antennaTopY)
-        )
-
-        // Draw 3D Sphere Body (Modern Titanium/Obsidian Metallic Look)
-        val bodyGradient = Brush.radialGradient(
+        val glass = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF475569), // Highlight
-                Color(0xFF1E293B), // Mid tone
-                Color(0xFF0F172A), // Shadow
-                Color(0xFF020617)  // Deep shadow edge
+                Color(0xFF344663), // Highlight
+                Color(0xFF182542), // Mid tone
+                Color(0xFF0E152F), // Shadow
+                Color(0xFF080F24)  // Deep shadow edge
             ),
-            center = Offset(center.x * 0.65f, center.y * 0.55f),
-            radius = radius * 1.35f
+            center = Offset(37f, 22f), radius = 40f
         )
-        
-        // Aura / Glow
-        if (status != VoiceStatus.IDLE) {
-            val auraRadius = radius * (if (status == VoiceStatus.SPEAKING) speakPulse else breathePulse) * 1.38f
-            val auraBrush = Brush.radialGradient(
-                colors = listOf(eyeColor.copy(alpha = 0.42f), Color.Transparent),
-                center = center,
-                radius = auraRadius
-            )
-            drawCircle(brush = auraBrush, radius = auraRadius, center = center)
-        }
-
-        // Tech Ring (Subtle futuristic detail)
-        rotate(degrees = techRingRotation, pivot = center) {
-            drawCircle(
-                color = eyeColor.copy(alpha = if (status == VoiceStatus.IDLE) 0.20f else 0.45f),
-                radius = radius * 1.14f,
-                center = center,
-                style = Stroke(
-                    width = 3f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f, 4f, 10f))
-                )
-            )
-        }
-
-        // Draw the robot head sphere
-        drawCircle(brush = bodyGradient, radius = radius, center = center)
-
-        // Sleek dark glass visor plate
-        val visorWidth = radius * 1.48f
-        val visorHeight = radius * 1.06f
-        val visorTopLeft = Offset(center.x - visorWidth / 2, center.y - visorHeight / 2.2f)
-        drawRoundRect(
-            color = Color(0xFF060B19).copy(alpha = 0.92f),
-            topLeft = visorTopLeft,
-            size = Size(visorWidth, visorHeight),
-            cornerRadius = CornerRadius(visorHeight * 0.42f, visorHeight * 0.42f)
+        val aura = Brush.radialGradient(
+            listOf(accent.copy(alpha = 0.4f), Color.Transparent), Offset(50f, 50f), 50f
         )
-        drawRoundRect(
-            color = eyeColor.copy(alpha = if (status == VoiceStatus.IDLE) 0.28f else 0.55f),
-            topLeft = visorTopLeft,
-            size = Size(visorWidth, visorHeight),
-            cornerRadius = CornerRadius(visorHeight * 0.42f, visorHeight * 0.42f),
-            style = Stroke(width = 1.8f)
+        val glow = Brush.radialGradient(
+            listOf(accent.copy(alpha = 0.6f), Color.Transparent), Offset.Zero, 11f
         )
+        val rim = Stroke(1.1f)
+        val smile = Stroke(2.3f, cap = StrokeCap.Round)
+        onDrawBehind {
+            if (unit <= 0f) return@onDrawBehind
+            val t = cycle
+            val angle = t * 2f * PI.toFloat()
+            val bob = sin(angle)
+            val signal = if (status == VoiceStatus.LISTENING || status == VoiceStatus.SPEAKING) amplitude else 0f
+            withTransform({
+                translate(center.x - unit * 50f, center.y - unit * 50f)
+                scale(unit, unit, Offset.Zero)
+            }) {
+                // Aura / Glow
+                drawCircle(aura, 50f, Offset(50f, 50f), alpha = 0.7f + bob * 0.08f + signal * 0.2f)
+                drawOval(accent.copy(alpha = 0.14f + bob * 0.06f), Offset(33f, 96f), Size(34f, 2.5f))
+                translate(top = bob * 2f) {
+                    // Draw 3D Sphere Body (Modern Titanium/Obsidian Metallic Look)
+                    drawRoundRect(enamel, Offset(34f, 63f), Size(32f, 29f), CornerRadius(14f))
+                    drawCircle(Color(0xFF1E294B), 5f, Offset(50f, 80f))
+                    // Tech Ring (Subtle futuristic detail)
+                    drawCircle(accent, 3f + signal, Offset(50f, 80f), style = rim)
+                    for (side in -1..1 step 2) {
+                        val joint = Offset(50f + 21f * side, 74f)
+                        rotate(-side * (23f + bob * 6f), joint) {
+                            drawOval(enamel, joint - Offset(4.5f, 5f), Size(9f, 17f))
+                        }
+                    }
+                    rotate(tilt, Offset(50f, 45f)) {
+                        // Subtle antenna / sensor crown for recognizable robot silhouette
+                        drawLine(Color(0xFFACBEE5), Offset(50f, 10f), Offset(50f, 23f), 2.8f)
+                        drawCircle(accent, 4f + signal * 1.5f, Offset(50f, 10f))
+                        drawCircle(Color.White, 1.6f, Offset(49f, 9f))
+                        for (side in -1..1 step 2) {
+                            val pad = Offset(50f + side * 35f, 44f)
+                            drawRoundRect(Color(0xFF5676B8), pad - Offset(8f, 11f), Size(16f, 22f), CornerRadius(7f))
+                            drawRoundRect(accent, pad - Offset(6f, 8f), Size(12f, 16f), CornerRadius(5f))
+                        }
+                        // Draw the robot head sphere
+                        drawRoundRect(enamel, Offset(14f, 18f), Size(72f, 52f), CornerRadius(23f))
+                        // Subtle glass rim reflection
+                        drawRoundRect(Color.White.copy(alpha = 0.65f), Offset(15f, 19f), Size(70f, 50f), CornerRadius(22f), style = rim)
+                        // Sleek dark glass visor plate
+                        drawRoundRect(glass, Offset(20f, 25f), Size(60f, 38f), CornerRadius(17f))
+                        drawArc(Color.White.copy(alpha = 0.38f), 196f, 60f, false, Offset(23f, 28f), Size(26f, 26f), style = rim)
 
-        // Draw Eyes (inside visor)
-        val eyeSpacing = radius * 0.34f
-        val eyeYOffset = if (status == VoiceStatus.SPEAKING) (speakPulse - 1f) * 4f else 0f
-        val eyeY = center.y - (radius * 0.10f) + eyeYOffset
-        
-        var leftEyeX = center.x - eyeSpacing
-        var rightEyeX = center.x + eyeSpacing
-        
-        if (status == VoiceStatus.PROCESSING) {
-            val offset = kotlin.math.sin(processingRotation * Math.PI / 180).toFloat() * (radius * 0.16f)
-            leftEyeX += offset
-            rightEyeX += offset
-        }
-        
-        val leftEyeCenter = Offset(leftEyeX, eyeY)
-        val rightEyeCenter = Offset(rightEyeX, eyeY)
-        val scaleFactor = (radius / 29f).coerceIn(0.6f, 1.8f)
-        val scaledEyeW = eyeWidth * scaleFactor * 0.55f
-        val scaledEyeH = eyeHeight * scaleFactor * 0.55f
-        
-        if (status != VoiceStatus.IDLE) {
-            val glowR = scaledEyeW * 2.2f
-            drawCircle(
-                brush = Brush.radialGradient(listOf(eyeColor.copy(alpha = 0.65f), Color.Transparent), leftEyeCenter, glowR),
-                radius = glowR,
-                center = leftEyeCenter
-            )
-            drawCircle(
-                brush = Brush.radialGradient(listOf(eyeColor.copy(alpha = 0.65f), Color.Transparent), rightEyeCenter, glowR),
-                radius = glowR,
-                center = rightEyeCenter
-            )
-        }
-
-        val eyeSize = Size(scaledEyeW, scaledEyeH)
-        val cornerRadius = CornerRadius(scaledEyeW / 2, scaledEyeW / 2)
-        drawRoundRect(
-            color = if (status == VoiceStatus.IDLE) Color(0xFFE2E8F0) else Color.White,
-            topLeft = Offset(leftEyeCenter.x - scaledEyeW / 2, leftEyeCenter.y - scaledEyeH / 2),
-            size = eyeSize,
-            cornerRadius = cornerRadius
-        )
-        drawRoundRect(
-            color = if (status == VoiceStatus.IDLE) Color(0xFFE2E8F0) else Color.White,
-            topLeft = Offset(rightEyeCenter.x - scaledEyeW / 2, rightEyeCenter.y - scaledEyeH / 2),
-            size = eyeSize,
-            cornerRadius = cornerRadius
-        )
-
-        // Expressive speaking equalizer mouth (3-bar waveform when speaking, sleek pill otherwise)
-        val mouthY = center.y + (radius * 0.28f)
-        if (status == VoiceStatus.SPEAKING) {
-            val barW = (radius * 0.11f).coerceAtLeast(3f)
-            val barGap = barW * 1.45f
-            val heights = listOf(
-                radius * 0.14f * speakPulse,
-                radius * 0.26f * (2f - speakPulse).coerceIn(0.6f, 1.4f),
-                radius * 0.14f * speakPulse
-            )
-            heights.forEachIndexed { idx, h ->
-                val x = center.x + (idx - 1) * barGap - barW / 2
-                drawRoundRect(
-                    color = eyeColor,
-                    topLeft = Offset(x, mouthY - h / 2),
-                    size = Size(barW, h),
-                    cornerRadius = CornerRadius(barW / 2, barW / 2)
-                )
+                        // Draw Eyes (inside visor)
+                        val blink = (abs(t - 0.77f) * 55f).coerceIn(0.13f, 1f)
+                        val height = if (status == VoiceStatus.LISTENING) 7f else 5.7f
+                        val gaze = if (status == VoiceStatus.PROCESSING) sin(angle * 3f) * 3f else 0f
+                        for (side in -1..1 step 2) {
+                            translate(left = 50f + side * 12f + gaze, top = 42f) {
+                                drawCircle(glow, 11f, Offset.Zero, alpha = blink)
+                                drawLine(accent, Offset(0f, -height * blink), Offset(0f, height * blink),
+                                    strokeWidth = 6.5f * blink.coerceAtLeast(0.38f), cap = StrokeCap.Round)
+                                if (blink > 0.8f) drawCircle(Color.White, 1.4f, Offset(-0.7f, -3f))
+                            }
+                        }
+                        // Expressive speaking equalizer mouth (3-bar waveform when speaking, sleek pill otherwise)
+                        when (status) {
+                            VoiceStatus.SPEAKING -> for (i in -1..1) {
+                                val h = 1.3f + abs(sin(angle * 8f + i * 1.5f)) * 2f + signal * 1.5f
+                                drawLine(accent, Offset(50f + i * 4f, 54f - h), Offset(50f + i * 4f, 54f + h),
+                                    strokeWidth = 2.5f, cap = StrokeCap.Round)
+                            }
+                            VoiceStatus.PROCESSING -> for (i in -1..1) {
+                                drawCircle(accent, 1.7f, Offset(50f + i * 5f, 54f + sin(angle * 4f - i) * 1.5f))
+                            }
+                            VoiceStatus.LISTENING -> drawLine(accent, Offset(47f, 54f), Offset(53f, 54f), 2.5f, StrokeCap.Round)
+                            VoiceStatus.IDLE -> drawArc(accent, 24f, 132f, false, Offset(44f, 47f), Size(12f, 9f), style = smile)
+                        }
+                    }
+                }
             }
-        } else {
-            val mouthWidth = radius * 0.44f
-            val mouthHeight = if (status == VoiceStatus.IDLE) 2.5f * scaleFactor else 4f * scaleFactor
-            drawRoundRect(
-                color = eyeColor.copy(alpha = if (status == VoiceStatus.IDLE) 0.7f else 1f),
-                topLeft = Offset(center.x - mouthWidth / 2, mouthY - mouthHeight / 2),
-                size = Size(mouthWidth, mouthHeight),
-                cornerRadius = CornerRadius(mouthHeight / 2, mouthHeight / 2)
-            )
         }
-        
-        // Subtle glass rim reflection
-        val reflectionGradient = Brush.linearGradient(
-            colors = listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
-            start = Offset(center.x - radius, center.y - radius),
-            end = Offset(center.x + radius * 0.5f, center.y + radius * 0.5f)
-        )
-        drawCircle(brush = reflectionGradient, radius = radius * 0.96f, center = center, style = Stroke(width = 1.6f))
-    }
+    })
 }

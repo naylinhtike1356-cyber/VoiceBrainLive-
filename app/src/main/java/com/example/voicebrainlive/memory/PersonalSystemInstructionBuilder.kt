@@ -55,6 +55,8 @@ object PersonalSystemInstructionBuilder {
             val familiarityLevel = getFamiliarityLevel(sessionCount)
 
             sb.append(buildPersonaLayer(userName, sessionCount, familiarityLevel))
+            // Keep reviewed shortcuts inside the legacy budget even after long conversations.
+            sb.append(IntentPatternLearner.getPatternContextString(context))
 
             // ──────────────────────────────────────────────────────────
             // LAYER 2: DEEP PROFILE - What I know about the user
@@ -104,8 +106,6 @@ object PersonalSystemInstructionBuilder {
             // ──────────────────────────────────────────────────────────
 
             // Intent Patterns (what short phrases mean what actions)
-            val patternContext = IntentPatternLearner.getPatternContextString(context)
-            if (patternContext.isNotBlank()) sb.append(patternContext)
 
             // Smart Continuation instructions
             sb.append(SmartContinuationEngine.getContextInstructionString())

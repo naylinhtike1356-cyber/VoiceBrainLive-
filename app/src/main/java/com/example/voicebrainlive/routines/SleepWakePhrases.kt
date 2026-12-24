@@ -92,6 +92,8 @@ class SleepWakeTranscript {
         if(next.length>300){text="";overflow=true}else text=next
     }
     fun finish(){newTurn=true}
+    fun firstToolPhrase(): String? =
+        text.trim().takeIf { !newTurn && !overflow && !toolQueued && it.length in 2..60 }
     fun takeAutomationInput(): String? {
         if (newTurn || overflow || toolQueued || text.isBlank()) return null
         toolQueued = true

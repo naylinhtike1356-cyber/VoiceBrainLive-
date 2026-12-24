@@ -1,5 +1,21 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## VoiceBrainLive 1.8.0 • Personal assistant upgrade
+
+- **Assigned To** Codex with design, scheduling and communications agents
+- **Status** `[x] DONE`
+- Verified `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (1,271 passed, none skipped) and `:app:assembleRelease`. The original signer matches 1.7.6. Release assets passed verification.
+- Build 32 SHA-256 `be22546dff171438aade3e5708ead53f1b1d1fb543db91cf358bd279afebb592`. Real device and live provider checks remain for user sign-off.
+- Checked source and GitHub main at `1a17377`. Both release channels serve v1.7.6 (31).
+- Plan
+  1. Check the Gemini Live and text APIs, Android scheduling limits, and notification and reply controls.
+  2. Refresh Home and voice surfaces with an expressive robot. Make voice delivery and the planning model selectable.
+  3. Improve recurring actions and time parsing, contact resolution, reply handoff and selectable notification reading.
+  4. Learn repeated, successful commands locally, protect private actions, and give users review and reset controls.
+  5. Run debug compilation, unit tests, and signed packaging. Verify source sync and both original-app update channels.
+
+---
+
 ## Morning Accurate Phone Location Weather & Garmin Connect Health Co-Pilot Upgrade
 
 - **Assigned To**: Antigravity

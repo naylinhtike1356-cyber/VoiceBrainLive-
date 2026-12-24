@@ -28,6 +28,13 @@ class GeminiGoalPlanner(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
         const val DEFAULT_TIMEOUT_MS = 10_000
 
+        // Goal planning never grants remote screen control or permission to contact a person.
+        private val goalTools = setOf(
+            "get_current_time", "get_current_date", "get_battery_status", "get_weather",
+            "open_app", "web_search", "search_news", "list_reminders", "get_calendar_events",
+            "play_music", "play_youtube", "save_note", "set_reminder", "set_alarm"
+        )
+
         /**
          * Meta/recursive agent commands that must never be emitted inside an LLM-generated plan
          * to prevent infinite recursion or bypassing agent orchestration limits.
@@ -279,17 +286,27 @@ class GeminiGoalPlanner(
     fun planGoal(
         goal: String,
         apiKey: String?,
-        maxSteps: Int = AutonomousAgentEngine.MAX_STEPS
+        maxSteps: Int = AutonomousAgentEngine.MAX_STEPS,
+        goalTextOnly: Boolean = false
     ): List<AgentStep>? {
         val cleanGoal = goal.trim()
         val cleanKey = apiKey?.trim()
         if (cleanGoal.isBlank() || cleanKey.isNullOrBlank()) return null
 
         val limit = maxSteps.coerceIn(1, AutonomousAgentEngine.MAX_STEPS)
-        val prompt = buildGoalPlanPrompt(cleanGoal, limit)
+        val prompt = buildGoalPlanPrompt(cleanGoal, limit, goalTextOnly)
         val requestBody = buildGenerateContentRequest(prompt)
         val rawResponse = postJson(cleanKey, requestBody) ?: return null
-        return parsePlanResponse(rawResponse, limit)
+        if (!goalTextOnly) return parsePlanResponse(rawResponse, limit)
+        // Reject a mixed or truncated plan as a whole, before executing its first action.
+        val json = extractGeminiText(rawResponse) ?: return null
+        val count = runCatching { JsonParser.parseString(json).asJsonArray.size() }.getOrNull() ?: return null
+        if (count !in 1..limit) return null
+        return parseStepsJson(json, limit)?.takeIf { steps ->
+            steps.size == count && steps.all { step ->
+                step.command in goalTools && (step.target?.length ?: 0) <= 256 && (step.value?.length ?: 0) <= 512
+            }
+        }
     }
 
     /**
@@ -313,6 +330,7 @@ class GeminiGoalPlanner(
     }
 
     private fun postJson(apiKey: String, body: String): String? {
+        if (model == "local" || model !in com.example.voicebrainlive.gemini.AssistantOptions.planners) return null
         val headers = mapOf(
             "x-goog-api-key" to apiKey,
             "Content-Type" to "application/json; charset=UTF-8"
@@ -341,7 +359,11 @@ class GeminiGoalPlanner(
         val content = JsonObject().apply { add("parts", JsonArray().apply { add(part) }) }
         val generationConfig = JsonObject().apply {
             addProperty("responseMimeType", "application/json")
-            addProperty("temperature", 0.1)
+            if (model.startsWith("gemini-4-")) {
+                add("thinkingConfig", JsonObject().apply {
+                    addProperty("thinkingLevel", if (model == "gemini-4-neon") "MEDIUM" else "LOW")
+                })
+            }
         }
         val root = JsonObject().apply {
             add("contents", JsonArray().apply { add(content) })
@@ -350,7 +372,7 @@ class GeminiGoalPlanner(
         return root.toString()
     }
 
-    private fun buildGoalPlanPrompt(goal: String, maxSteps: Int): String = """
+    private fun buildGoalPlanPrompt(goal: String, maxSteps: Int, goalTextOnly: Boolean): String = """
         You are the autonomous task planner for VoiceBrainLive (an Android voice assistant supporting Burmese and English).
         Decompose the user's goal into at most $maxSteps concrete, executable steps.
         Return ONLY a JSON array of objects matching this exact schema:
@@ -363,9 +385,10 @@ class GeminiGoalPlanner(
             "description": "short human-readable description"
           }
         ]
-        Allowed common tools include: open_app, read_screen_contents, click_text, click_at, input_text, scroll_screen, perform_system_action, web_search, search_news, get_weather, get_calendar_events, list_reminders, set_reminder, set_alarm, save_note, send_to_notion, get_health_summary, play_youtube, get_battery_status, get_current_time, turn_on_flashlight, turn_off_flashlight.
+        Allowed tools: ${goalTools.joinToString(", ")}${if (goalTextOnly) "" else ", read_screen_contents, click_text, click_at, input_text, scroll_screen, perform_system_action, send_to_notion, get_health_summary, turn_on_flashlight, turn_off_flashlight"}.
+        Return [] if any requested step cannot be represented. Never add unrequested actions or infer permission.
         NEVER emit meta/recursive commands: ${AGENT_META_COMMANDS.joinToString(", ")}.
-        User goal: "$goal"
+        User goal: ${com.google.gson.JsonPrimitive(goal)}
     """.trimIndent()
 
     private fun buildNextActionPrompt(

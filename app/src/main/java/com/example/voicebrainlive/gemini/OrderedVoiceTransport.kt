@@ -37,7 +37,8 @@ internal class OrderedVoiceTransport(
     data class Call @JvmOverloads constructor(val id: String, val name: String, val arguments: String,
         val musicSleepRecipe: Triple<String,String?,String?>? = null,
         val automationInput: String? = null,
-        val suppressAfterAutomation: Boolean = false)
+        val suppressAfterAutomation: Boolean = false,
+        val learningPhrase: String? = null)
     private data class Entry(val call: Call, var cancelled: Boolean = false, var complete: Boolean = false, var job: Job? = null)
     private val lock = Any()
     private val frames = Channel<String>(frameCapacity)

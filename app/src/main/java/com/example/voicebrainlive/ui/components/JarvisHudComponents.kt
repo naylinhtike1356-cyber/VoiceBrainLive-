@@ -319,11 +319,7 @@ fun JarvisAssistantHudOverlay(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    JarvisArcReactorCore(
-                        voiceStatus = mappedStatus,
-                        audioAmplitude = audioAmplitude,
-                        modifier = Modifier.size(50.dp)
-                    )
+                    AnimatedRobotAvatar(mappedStatus, Modifier.size(56.dp), audioAmplitude)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

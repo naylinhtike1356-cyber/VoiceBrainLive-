@@ -29,8 +29,15 @@ class ToolRegistryImpl(
     private val calendarHandler = CalendarHandler(context)
     private val accessibilityHandler = AccessibilityHandler(context)
 
-    private val autonomousAgentEngine by lazy {
-        AutonomousAgentEngine(
+    // Re-read consent and model for each mission, even within a long-running voice session.
+    private fun missionEngine(): AutonomousAgentEngine {
+        val model = com.example.voicebrainlive.SettingsActivity.getPlannerModel(context)
+        return AutonomousAgentEngine(
+            geminiApiKeyProvider = {
+                if (model == "local") null else com.example.voicebrainlive.SettingsActivity.getGeminiApiKey(context)
+            },
+            goalPlanner = com.example.voicebrainlive.agent.GeminiGoalPlanner(model = model),
+            goalTextOnly = true,
             executeTool = { cmd, target, value ->
                 val normalized = cmd.trim().lowercase()
                 if (normalized in AGENT_META_COMMANDS) {
@@ -108,14 +115,14 @@ class ToolRegistryImpl(
             "run_agent_goal" -> {
                 val goal = target?.takeIf { it.isNotBlank() } ?: value.orEmpty()
                 val explicitSteps = if (!target.isNullOrBlank() && !value.isNullOrBlank()) value else null
-                autonomousAgentEngine.runGoal(goal, explicitSteps).summary
+                missionEngine().runGoal(goal, explicitSteps).summary
             }
             "get_morning_brief" -> {
-                autonomousAgentEngine.runMorningBrief(target ?: "Morning Executive Brief").summary
+                missionEngine().runMorningBrief(target ?: "Morning Executive Brief").summary
             }
             "research_to_notion" -> {
                 val topic = target?.takeIf { it.isNotBlank() } ?: value.orEmpty()
-                autonomousAgentEngine.runResearchToNotion(topic).summary
+                missionEngine().runResearchToNotion(topic).summary
             }
 
             // Calling commands

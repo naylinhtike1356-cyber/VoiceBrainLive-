@@ -6,7 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.example.voicebrainlive.MainActivity
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Schedules routine alarms via AlarmManager.
@@ -32,29 +33,23 @@ object RoutineScheduler {
     private const val REQUEST_CODE_BASE = 90000  // Avoid collision with reminder IDs
     private const val REQUEST_CODE_PRE_BASE = 91000
 
+    @Synchronized
     fun schedule(context: Context, item: RoutineStorage.RoutineItem) {
-        if (!item.enabled) {
+        if (!item.enabled || item.hour !in 0..23 || item.minute !in 0..59) {
             cancel(context, item.id)
-            recordSchedule(context, item.id, 0, Timing.UNSCHEDULED)
             return
         }
         // Replacing a schedule must retire its old pre-reminder, including when it was removed.
         cancel(context, item.id)
-        val triggerTime = nextTriggerTime(item.hour, item.minute, item.repeatDays, item.dayOfWeek)
+        // A backwards clock change can make an already executed occurrence look upcoming again.
+        var triggerTime = nextTriggerTime(item.hour, item.minute, item.repeatDays, item.dayOfWeek)
+        while (AutomationExecutionLedger.wasClaimed(context, item.id, item.type, false, triggerTime)) {
+            triggerTime = nextOccurrence(item.hour, item.minute, item.repeatDays, item.dayOfWeek, triggerTime)
+        }
         val intent = Intent(context, RoutineReceiver::class.java).apply {
             action = RoutineReceiver.ACTION_ROUTINE
             putExtra(RoutineReceiver.EXTRA_OCCURRENCE, triggerTime)
             putExtra(MainActivity.EXTRA_AUTOMATION_ID, item.id)
-            putExtra(MainActivity.EXTRA_AUTOMATION_TYPE, item.type)
-            putExtra(MainActivity.EXTRA_AUTOMATION_MESSAGE, item.message)
-            putExtra(MainActivity.EXTRA_AUTOMATION_MUSIC_QUERY, item.musicQuery)
-            putExtra(MainActivity.EXTRA_AUTOMATION_REMINDER_TEXT, item.reminderText)
-            putExtra(MainActivity.EXTRA_AUTOMATION_SPEAK, item.useLiveAgent)
-            putExtra("extra_automation_name", item.name)
-            putExtra("extra_automation_ringer_mode", item.ringerMode)
-            putExtra("extra_automation_volume_percent", item.volumePercent)
-            putExtra("extra_automation_sleep_timer_minutes", item.sleepTimerMinutes)
-            putExtra("extra_automation_actions_sequence", item.actionsSequence)
         }
         val pending = PendingIntent.getBroadcast(
             context, REQUEST_CODE_BASE + item.id, intent,
@@ -83,16 +78,13 @@ object RoutineScheduler {
 
         // Optional pre-reminder (verbal) before the main trigger.
         if (item.reminderMinutesBefore > 0 && item.reminderText.isNotBlank()) {
-            val preTime = (triggerTime - item.reminderMinutesBefore * 60_000L).coerceAtLeast(System.currentTimeMillis() + 1_000L)
+            val preTime = triggerTime - item.reminderMinutesBefore * 60_000L
+            if (preTime <= System.currentTimeMillis() ||
+                AutomationExecutionLedger.wasClaimed(context, item.id, item.type, true, triggerTime)) return
             val preIntent = Intent(context, RoutineReceiver::class.java).apply {
                 action = RoutineReceiver.ACTION_ROUTINE_PRE
                 putExtra(RoutineReceiver.EXTRA_OCCURRENCE, triggerTime)
-                putExtra(MainActivity.EXTRA_AUTOMATION_SPEAK, item.useLiveAgent)
                 putExtra(MainActivity.EXTRA_AUTOMATION_ID, item.id)
-                putExtra(MainActivity.EXTRA_AUTOMATION_TYPE, item.type)
-                putExtra(MainActivity.EXTRA_AUTOMATION_MESSAGE, item.message)
-                putExtra(MainActivity.EXTRA_AUTOMATION_MUSIC_QUERY, item.musicQuery)
-                putExtra(MainActivity.EXTRA_AUTOMATION_REMINDER_TEXT, item.reminderText)
             }
             val prePending = PendingIntent.getBroadcast(
                 context, REQUEST_CODE_PRE_BASE + item.id, preIntent,
@@ -114,7 +106,9 @@ object RoutineScheduler {
         }
     }
 
+    @Synchronized
     fun cancel(context: Context, id: Int) {
+        recordSchedule(context, id, 0L, Timing.UNSCHEDULED)
         val intent = Intent(context, RoutineReceiver::class.java).apply {
             action = RoutineReceiver.ACTION_ROUTINE
             putExtra(MainActivity.EXTRA_AUTOMATION_ID, id)
@@ -138,39 +132,42 @@ object RoutineScheduler {
     }
 
     /** dayOfWeek: 0 = daily, 1-7 = Calendar.SUNDAY..SATURDAY */
-    fun nextTriggerTime(hour: Int, minute: Int, dayOfWeek: Int = 0): Long {
-        val cal = Calendar.getInstance()
-        cal.set(Calendar.HOUR_OF_DAY, hour)
-        cal.set(Calendar.MINUTE, minute)
-        cal.set(Calendar.SECOND, 0)
-        cal.set(Calendar.MILLISECOND, 0)
-        if (dayOfWeek in 1..7) {
-            val currentDow = cal.get(Calendar.DAY_OF_WEEK)
-            var daysToAdd = dayOfWeek - currentDow
-            if (daysToAdd < 0 || (daysToAdd == 0 && cal.timeInMillis <= System.currentTimeMillis())) {
-                daysToAdd += 7
-            }
-            cal.add(Calendar.DAY_OF_YEAR, daysToAdd)
-        } else if (cal.timeInMillis <= System.currentTimeMillis()) {
-            cal.add(Calendar.DAY_OF_YEAR, 1)
-        }
-        return cal.timeInMillis
-    }
+    fun nextTriggerTime(hour: Int, minute: Int, dayOfWeek: Int = 0): Long =
+        nextTriggerTime(hour, minute, emptyList(), dayOfWeek)
 
     /**
      * Calculates the nearest upcoming trigger time across multiple repeat days.
      * repeatDays: list of Calendar.SUNDAY..SATURDAY (1..7).
      * If repeatDays is empty, falls back to single dayOfWeek or daily.
      */
-    fun nextTriggerTime(hour: Int, minute: Int, repeatDays: List<Int>, fallbackDow: Int = 0): Long {
-        val validDays = repeatDays.filter { it in 1..7 }
-        if (validDays.isEmpty()) {
-            return nextTriggerTime(hour, minute, fallbackDow)
+    fun nextTriggerTime(hour: Int, minute: Int, repeatDays: List<Int>, fallbackDow: Int = 0): Long =
+        nextOccurrence(hour, minute, repeatDays, fallbackDow, System.currentTimeMillis())
+
+    internal fun nextOccurrence(
+        hour: Int, minute: Int, repeatDays: List<Int>, fallbackDow: Int, after: Long,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): Long {
+        val days = RoutineTime.repeatDays(repeatDays, fallbackDow)
+        val today = Instant.ofEpochMilli(after).atZone(zone).toLocalDate()
+        // Resolve each date independently. A spring DST gap moves only that run forward,
+        // and a repeated autumn hour uses its first occurrence exactly once.
+        for (offset in 0L..7L) {
+            val day = today.plusDays(offset)
+            if (day.dayOfWeek.value % 7 + 1 !in days) continue
+            val candidate = day.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+            if (candidate > after) return candidate
         }
-        val now = System.currentTimeMillis()
-        return validDays.map { dow -> nextTriggerTime(hour, minute, dow) }
-            .filter { it > now }
-            .minOrNull() ?: nextTriggerTime(hour, minute, validDays.first())
+        error("No next routine day")
+    }
+
+    /** Android clears an app's exact alarms when access is revoked. Repair on return to the Hub. */
+    fun repairIfNeeded(context: Context, item: RoutineStorage.RoutineItem, canScheduleExact: Boolean) {
+        if (!item.enabled) return
+        val current = currentSchedule(context, item.id)
+        if (current == null || current.timing == Timing.UNSCHEDULED ||
+            current.timing == Timing.EXACT && !canScheduleExact ||
+            current.timing == Timing.APPROXIMATE && canScheduleExact && current.at > System.currentTimeMillis()
+        ) schedule(context, item)
     }
 
     fun rescheduleAll(context: Context) {

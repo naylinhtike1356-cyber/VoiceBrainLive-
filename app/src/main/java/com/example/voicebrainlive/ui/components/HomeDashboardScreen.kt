@@ -107,17 +107,7 @@ fun HomeDashboardScreen(
         }
     }
 
-    // Ambient breathing pulse for orb
-    val infiniteTransition = rememberInfiniteTransition(label = "ambientGlow")
-    val ambientPulse by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ambientPulse"
-    )
+    val accent = voiceStatus.robotAccent
 
     Column(
         modifier = Modifier
@@ -212,28 +202,18 @@ fun HomeDashboardScreen(
 
         Spacer(Modifier.height(4.dp))
 
-        // ── 2. HERO VOICE CENTER (Compact Arc-Reactor + Fluid Orb + CTA) ──
+        // The same live companion appears in the floating card and the voice console.
         Box(
             modifier = Modifier
-                .size(168.dp)
+                .size(188.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            if (isActive) VoiceBrainSecondary.copy(alpha = 0.35f * ambientPulse)
-                            else VoiceBrainPrimary.copy(alpha = 0.22f * ambientPulse),
-                            Color(0xFF151D33).copy(alpha = 0.12f),
-                            Color.Transparent
-                        )
-                    )
-                ),
+                .background(Brush.radialGradient(listOf(accent.copy(alpha = if (isActive) .28f else .15f), Color.Transparent)))
+                .clickable(enabled = !voiceBusy, onClickLabel = "အသံနဲ့ ခိုင်းမယ်", onClick = onMicClick),
             contentAlignment = Alignment.Center
         ) {
-            JarvisArcReactorCore(
-                voiceStatus = voiceStatus,
-                modifier = Modifier.size(160.dp)
-            )
-            AssistantFluidOrb(status = voiceStatus)
+            Box(Modifier.size(174.dp).border(1.dp, accent.copy(alpha = .17f), CircleShape))
+            Box(Modifier.size(151.dp).border(1.dp, accent.copy(alpha = .26f), CircleShape))
+            AnimatedRobotAvatar(voiceStatus, Modifier.size(156.dp))
         }
 
         Spacer(Modifier.height(10.dp))
@@ -268,7 +248,7 @@ fun HomeDashboardScreen(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
             shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D42C8), contentColor = Color.White)
+            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF0A152B))
         ) {
             Text(ctaText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
@@ -335,6 +315,19 @@ fun HomeDashboardScreen(
 
         Spacer(Modifier.height(12.dp))
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf("အချိန်ဇယား" to onQuickAutomate, "မှတ်ဉာဏ်" to onQuickRemember).forEach { (label, action) ->
+                OutlinedButton(
+                    onClick = action,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .35f))
+                ) {
+                    Text(label, color = VoiceBrainText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         // ── 3.5 QUICK ACTIONS (1-Tap Jarvis Tasks) ───────────────────────
         Row(
             modifier = Modifier
@@ -342,19 +335,19 @@ fun HomeDashboardScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AgentMissionChip("☀️ Morning Brief") {
+            AgentMissionChip("မနက်ခင်း အစီအစဉ်") {
                 val cmd = "မနက်ခင်း အစီအစဉ် ပြောပြပေး"
                 onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
             }
-            AgentMissionChip("⌚ Garmin Health") {
+            AgentMissionChip("Garmin ကျန်းမာရေး") {
                 val cmd = "Garmin Connect စစ်ပြီး ကျန်းမာရေး အကြံပေးပါ"
                 onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
             }
-            AgentMissionChip("📱 Screen Read") {
+            AgentMissionChip("မျက်နှာပြင် ဖတ်ပြ") {
                 val cmd = "ဒီစခရင်ပေါ်က အချက်အလက်တွေကို ဖတ်ပြပေး"
                 onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
             }
-            AgentMissionChip("🔋 System Check") {
+            AgentMissionChip("ဖုန်းအခြေအနေ") {
                 val cmd = "ဖုန်း battery နဲ့ wifi အခြေအနေ စစ်ပေး"
                 onRunAgentMission?.invoke(cmd) ?: onTextSubmit(cmd)
             }
@@ -797,6 +790,7 @@ private fun AgentMissionChip(
 ) {
     Surface(
         modifier = Modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable { onClick() },
         color = Color(0xFF13203E),

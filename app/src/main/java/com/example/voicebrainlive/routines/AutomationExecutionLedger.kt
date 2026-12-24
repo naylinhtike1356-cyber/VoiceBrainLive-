@@ -13,13 +13,20 @@ object AutomationExecutionLedger {
     private const val MAX_ENTRIES = 100
     private const val RETENTION_MS = 7L * 24L * 60L * 60L * 1000L
 
+    private fun claimKey(id: Int, type: String, isPre: Boolean, occurrence: Long) =
+        digest("$id|${type.lowercase()}|$isPre|$occurrence")
+
+    internal fun wasClaimed(context: Context, id: Int, type: String, isPre: Boolean, occurrence: Long) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .contains(claimKey(id, type, isPre, occurrence))
+
     @Synchronized
     fun tryClaim(context: Context, routineId: Int, type: String, isPreReminder: Boolean, occurrence: Long = 0L): Boolean {
         if (routineId < 0) return true
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val bucket = now / 60_000L
-        val key = digest("$routineId|${type.lowercase()}|$isPreReminder|${if (occurrence > 0) occurrence else bucket}")
+        val key = claimKey(routineId, type, isPreReminder, if (occurrence > 0) occurrence else bucket)
         if (prefs.getLong(key, 0L) > 0L) return false
 
         val editor = prefs.edit().putLong(key, now)

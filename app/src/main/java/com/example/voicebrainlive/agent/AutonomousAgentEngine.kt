@@ -24,7 +24,8 @@ class AutonomousAgentEngine(
     private val stepDelayMillis: Long = 350L,
     private val elapsedNanos: () -> Long = System::nanoTime,
     private val geminiApiKeyProvider: () -> String? = { null },
-    private val goalPlanner: GeminiGoalPlanner = GeminiGoalPlanner()
+    private val goalPlanner: GeminiGoalPlanner = GeminiGoalPlanner(),
+    private val goalTextOnly: Boolean = false
 ) {
     companion object {
         const val MAX_STEPS = 8
@@ -104,7 +105,7 @@ class AutonomousAgentEngine(
             isResearchToNotionGoal(lower) -> runResearchToNotion(cleanGoal)
             isScreenCopilotGoal(lower) -> {
                 val apiKey = geminiApiKeyProvider()?.trim().takeIf { !it.isNullOrBlank() }
-                if (apiKey != null && needsDynamicScreenReasoning(lower)) {
+                if (!goalTextOnly && apiKey != null && needsDynamicScreenReasoning(lower)) {
                     val loopOutcome = runLlmScreenLoop(cleanGoal, apiKey)
                     if (loopOutcome != null) return loopOutcome
                 }
@@ -114,7 +115,7 @@ class AutonomousAgentEngine(
                 val apiKey = geminiApiKeyProvider()?.trim().takeIf { !it.isNullOrBlank() }
                 if (apiKey != null) {
                     val llmSteps = withContext(Dispatchers.IO) {
-                        goalPlanner.planGoal(cleanGoal, apiKey, MAX_STEPS)
+                        goalPlanner.planGoal(cleanGoal, apiKey, MAX_STEPS, goalTextOnly)
                     }
                         ?.filter { GeminiGoalPlanner.isValidPlanCommand(it.command) }
                         ?.take(MAX_STEPS)
@@ -122,7 +123,7 @@ class AutonomousAgentEngine(
                         .orEmpty()
                     if (llmSteps.isNotEmpty()) {
                         val plannedOutcome = executePlan(cleanGoal, llmSteps)
-                        if (!plannedOutcome.success &&
+                        if (!goalTextOnly && !plannedOutcome.success &&
                             !isApprovalOrBlocked(plannedOutcome.summary) &&
                             !cancelled.get() &&
                             llmSteps.any { isScreenInteractionCommand(it.commandType) }
@@ -136,6 +137,10 @@ class AutonomousAgentEngine(
                 val inferred = inferMultiStepPlan(cleanGoal)
                 if (inferred.isNotEmpty()) {
                     executePlan(cleanGoal, inferred)
+                } else if (goalTextOnly) {
+                    val message = "အလုပ်အဆင့်တွေ မသတ်မှတ်နိုင်သေးပါ။ လုပ်စေချင်တာကို တစ်ဆင့်ချင်း ပြောပေးပါ။"
+                    if (publishProgress) AgentProgressBus.finish(AgentProgressBus.AgentPhase.FAILED, message)
+                    AgentOutcome(false, message, emptyList())
                 } else {
                     // Fallback: single-step screen observation if asking about screen, or web search
                     val fallbackSteps = listOf(

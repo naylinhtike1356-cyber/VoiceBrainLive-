@@ -1835,6 +1835,7 @@ class UtilityHandler(
         val type = when (target.lowercase()) {
 
             "weather", "ရာသီဥတု" -> "weather"
+            "music", "သီချင်း" -> "music"
 
             "reminder", "သတိပေး" -> "reminder"
 
@@ -1854,163 +1855,33 @@ class UtilityHandler(
 
         }
 
-        val valueNorm = myanmarToArabic(value).trim()
-
-        val (timePart, message) = when {
-
-            valueNorm.contains("|") -> {
-
-                val parts = valueNorm.split("|", limit = 2)
-
-                parts[0].trim() to (parts.getOrNull(1)?.trim() ?: "")
-
-            }
-
-            else -> valueNorm to ""
-
+        val timePart = value.substringBefore('|').trim()
+        val message = value.substringAfter('|', "").trim()
+        val schedule = com.example.voicebrainlive.routines.RoutineTime.parse(timePart)
+            ?: return "နေ့ရက်နဲ့ အချိန် ပြန်ပြောပေးပါ။ ဥပမာ ရုံးဖွင့်ရက် မနက် ၇ နာရီခွဲ"
+        if (type == "reminder" && message.isBlank()) return "သတိပေးမယ့်စာ ပြောပေးပါ။"
+        if (type == "command") {
+            val check = com.example.voicebrainlive.commands.AutomationCommandValidator.validateSequence(message)
+            if (!check.valid) return check.message
         }
-
-        val (dayOfWeek, timeStr) = parseDayOfWeek(timePart)
-
-        val (hour, minute) = parseTimeForRoutine(timeStr) ?: return "အချိန် မမှန်ပါ။"
-
-        if ((type == "reminder" || type == "command") && message.isBlank()) return if (type == "command") "\u1021\u1019\u102d\u1014\u1037\u103a\u1000\u102d\u102f\u0020\u101e\u1031\u1001\u103b\u102c\u1005\u103d\u102c\u0020\u1015\u103c\u1031\u102c\u1015\u1031\u1038\u1015\u102b\u104b" else "သတိပေးချက် အတွက် ဘာ ပြောပြမလဲ ပြောပေးပါ။"
-
-        val item = RoutineStorage.add(context, type, hour, minute, message, dayOfWeek)
-
+        val item = RoutineStorage.add(context, type, schedule.hour, schedule.minute, message,
+            schedule.legacyDay, musicQuery = if (type == "music") message else "", repeatDays = schedule.days)
+        if (RoutineStorage.getById(context, item.id) == null) return "FAILED: အချိန်ဇယား သိမ်းမရပါ။"
         RoutineScheduler.schedule(context, item)
-
-        val dayLabel = if (dayOfWeek in 1..7) dayNameFromDow(dayOfWeek) + " " else ""
-
-        return when (type) {
-
-            "weather" -> if (dayOfWeek == 0) "နေ့တိုင်း ${item.timeLabel()} တိုင်း ရာသီဥတု ပြောပြပေးမယ်။" else "အပတ်စဉ် $dayLabel${item.timeLabel()} တိုင်း ရာသီဥတု ပြောပြပေးမယ်။"
-
-            "command" -> if (dayOfWeek == 0) "\u1014\u1031\u1037\u1010\u102d\u102f\u1004\u103a\u1038 ${item.timeLabel()} \u1019\u103e\u102c '$message' \u1021\u1019\u102d\u1014\u1037\u103a\u1000\u102d\u102f \u1021\u101c\u102d\u102f\u1021\u101c\u103b\u1031\u102cက\u103a \u1001\u102d\u102f\u1004\u103a\u1038\u1005\u1031\u1015\u1031\u1038\u1019\u101a\u103a\u104b" else "\u1021\u1015\u1010\u103a\u1005\u1009\u103a $dayLabel${item.timeLabel()} \u1019\u103e\u102c '$message' \u1021\u1019\u102d\u1014\u1037\u103a\u1000\u102d\u102f \u1021\u101c\u102d\u102f\u1021\u101c\u103b\u1031\u102cက\u103a \u1001\u102d\u102f\u1004\u103a\u1038\u1005\u1031\u1015\u1031\u1038\u1019\u101a\u103a\u104b"
-
-            else -> if (dayOfWeek == 0) "နေ့တိုင်း ${item.timeLabel()} မှာ '$message' သတိပေးပေးမယ်။" else "အပတ်စဉ် $dayLabel${item.timeLabel()} မှာ '$message' သတိပေးပေးမယ်။"
-
+        val note = when (RoutineScheduler.currentSchedule(context, item.id)?.timing) {
+            RoutineScheduler.Timing.EXACT -> ""
+            RoutineScheduler.Timing.APPROXIMATE -> " Android က အချိန်အနည်းငယ် နောက်ကျစေနိုင်ပါတယ်။"
+            else -> return "FAILED: သိမ်းထားပေမယ့် ဖုန်းမှာ နှိုးစက်မသတ်မှတ်နိုင်ပါ။"
         }
-
-    }
-
-
-
-    private fun parseDayOfWeek(s: String): Pair<Int, String> {
-
-        val lower = s.lowercase().trim()
-
-        val days = mapOf(
-
-            "sunday" to 1, "တနင်္ဂနွေ" to 1, "sun" to 1,
-
-            "monday" to 2, "တနင်္လာ" to 2, "mon" to 2,
-
-            "tuesday" to 3, "အင်္ဂါ" to 3, "tue" to 3,
-
-            "wednesday" to 4, "ဗုဒ္ဓဟူး" to 4, "wed" to 4,
-
-            "thursday" to 5, "ကြာသပတေး" to 5, "thu" to 5,
-
-            "friday" to 6, "သောကြာ" to 6, "fri" to 6,
-
-            "saturday" to 7, "စနေ" to 7, "sat" to 7
-
-        )
-
-        for ((name, dow) in days) {
-
-            if (lower.startsWith(name) || lower.contains(" $name ")) {
-
-                val rest = s.replace(Regex("(?i)$name\\s*"), "").trim()
-
-                return dow to rest.ifBlank { s }
-
-            }
-
+        val dayLabel = com.example.voicebrainlive.routines.RoutineTime.label(schedule.days)
+        val task = when (type) {
+            "weather" -> "ရာသီဥတု ပြောပြဖို့"
+            "music" -> "သီချင်းဖွင့်ဖို့"
+            "command" -> "အမိန့်အတိုင်း လုပ်ဖို့"
+            else -> "'$message' သတိပေးဖို့"
         }
-
-        return 0 to s
-
+        return "$dayLabel ${item.timeLabel()} မှာ $task သတ်မှတ်ထားပါတယ်။$note"
     }
-
-
-
-    private fun dayNameFromDow(dow: Int): String = when (dow) {
-
-        1 -> "တနင်္ဂနွေ"; 2 -> "တနင်္လာ"; 3 -> "အင်္ဂါ"; 4 -> "ဗုဒ္ဓဟူး"; 5 -> "ကြာသပတေး"; 6 -> "သောကြာ"; 7 -> "စနေ"
-
-        else -> ""
-
-    }
-
-
-
-    private fun parseTimeForRoutine(s: String): Pair<Int, Int>? {
-
-        val norm = myanmarToArabic(s)
-
-        val lower = norm.lowercase()
-
-        val isPm = lower.contains("ညနေ") || lower.contains("pm")
-
-        val isAm = lower.contains("မနက်") || lower.contains("am")
-
-        val digitOnly = norm.replace(Regex("[^0-9]"), "")
-
-        val digits = digitOnly.trim()
-
-        when {
-
-            norm.contains(":") -> {
-
-                val parts = norm.split(":")
-
-                val h = parts[0].replace(Regex("[^0-9]"), "").toIntOrNull() ?: return null
-
-                val m = parts.getOrNull(1)?.replace(Regex("[^0-9]"), "")?.toIntOrNull() ?: 0
-
-                var hour = h
-
-                if (isPm && h in 1..11) hour = h + 12
-
-                if (isAm && h == 12) hour = 0
-
-                if (hour in 0..23 && m in 0..59) return hour to m
-
-            }
-
-            digits.length in 1..4 -> {
-
-                val n = digits.toIntOrNull() ?: return null
-
-                val (h, m) = when {
-
-                    n in 100..2359 -> (n / 100) to (n % 100)
-
-                    n in 1..11 && isPm -> (n + 12) to 0
-
-                    n == 12 && isPm -> 12 to 0
-
-                    n == 12 && isAm -> 0 to 0
-
-                    n in 0..23 -> n to 0
-
-                    else -> return null
-
-                }
-
-                if (h in 0..23 && m in 0..59) return h to m
-
-            }
-
-        }
-
-        return null
-
-    }
-
-
 
     private fun listScheduledRoutines(): String {
 
@@ -2024,11 +1895,13 @@ class UtilityHandler(
 
                 "weather" -> "ရာသီဥတု ပြောပြ"
 
+                "music" -> "သီချင်း · ${r.musicQuery.take(30)}"
+                "command" -> r.name.ifBlank { "အမိန့်" }
                 else -> "သတိပေး: ${r.message.take(30)}"
 
             }
 
-            val dayPref = if (r.dayOfWeek in 1..7) dayNameFromDow(r.dayOfWeek) + " " else ""
+            val dayPref = com.example.voicebrainlive.routines.RoutineTime.label(com.example.voicebrainlive.routines.RoutineTime.repeatDays(r.repeatDays, r.dayOfWeek)) + " "
 
             "${i + 1}. $dayPref${r.timeLabel()} - $desc"
 

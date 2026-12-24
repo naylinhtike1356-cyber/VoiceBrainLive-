@@ -39,8 +39,13 @@ object ActionTargetResolver {
         return cleaned.toIntOrNull()?.takeIf { it >= 1 }
     }
 
+    private val contactSpacing = Regex("[\\s\\u200B]+")
+    internal fun normalizedContactName(name: String): String =
+        java.text.Normalizer.normalize(name.trim(), java.text.Normalizer.Form.NFC)
+            .replace(contactSpacing, " ").trim()
+
     private fun resolvePhone(context: Context, raw: String, allowAlias: Boolean = true): PhoneTarget? {
-        val trimmed = raw.trim()
+        val trimmed = normalizedContactName(raw)
         if (trimmed.isBlank()) return null
         phone(trimmed)?.let { return PhoneTarget(it, "tel:$it", trimmed) }
         val prefs = context.getSharedPreferences("quick_contacts", Context.MODE_PRIVATE)
@@ -78,7 +83,8 @@ object ActionTargetResolver {
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
                     val displayName = cursor.getString(1)?.trim() ?: continue
-                    if (!displayName.equals(trimmed, ignoreCase = true)) continue
+                    val normalized = normalizedContactName(displayName)
+                    if (!normalized.equals(trimmed, ignoreCase = true)) continue
                     val number = phone(cursor.getString(2) ?: continue) ?: continue
                     matches += PhoneTarget(number, "contact:${cursor.getLong(0)}:$number", displayName)
                 }
@@ -150,15 +156,25 @@ object ActionTargetResolver {
                 val raw = recipient ?: return null
                 if (content.isNullOrBlank()) return null
                 val app = if (canonical == "send_whatsapp") "com.whatsapp" else "com.facebook.orca"
-                val reply = UnifiedNotificationListenerService.resolveExactReply(raw, app) ?: return null
-                if (!UnifiedNotificationListenerService.isExactReplyCurrent(reply)) return null
-                val snapshot = ActionSnapshot(canonical, reply.sender, app, reply.key, content,
-                    "Reply only to this notification/conversation", reply.postTime.toString())
-                return SensitiveActionGuard.Operation(snapshot,
-                    { UnifiedNotificationListenerService.isExactReplyCurrent(reply) }, {
-                        if (UnifiedNotificationListenerService.sendExactReply(reply, content)) "Reply request submitted; delivery unverified."
-                        else "FAILED/OUTCOME_UNKNOWN: Notification changed or reply failed; no fallback/retry."
-                    })
+                // Third-party reply PendingIntents can change destination. Open a package-bound draft only.
+                fun draft() = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    setPackage(app)
+                    putExtra(Intent.EXTRA_TEXT, content)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                fun available() = draft().resolveActivity(context.packageManager)?.packageName == app
+                if (!available()) return null
+                val snapshot = ActionSnapshot(canonical, raw, app, "draft:$app", content,
+                    "စာကြမ်းဖွင့်မယ်။ App ထဲမှာ လက်ခံသူကို ကိုယ်တိုင်ရွေးပြီး ပို့ပါ။")
+                return SensitiveActionGuard.Operation(snapshot, { available() }, {
+                    coroutineContext.ensureActive()
+                    if (!available()) return@Operation "BLOCKED: Message app unavailable."
+                    try {
+                        context.startActivity(draft())
+                        "စာကြမ်းဖွင့်ထားပါတယ်။ လက်ခံသူကို စစ်ပြီး app ထဲမှာ ပို့ပါ။"
+                    } catch (_: Exception) { "FAILED: စာကြမ်းဖွင့်မရပါ။" }
+                })
             }
             "send_email" -> {
                 val email = recipient?.takeIf { android.util.Patterns.EMAIL_ADDRESS.matcher(it).matches() } ?: return null

@@ -26,12 +26,12 @@ object LearnedIntentExecutor {
         executor: PhoneCommandExecutor
     ): FastPathResult? = withContext(Dispatchers.IO) {
         val phrase = userPhrase.trim()
-        if (phrase.isBlank()) return@withContext null
+        if (phrase.isBlank() || !IntentPatternLearner.enabled(context)) return@withContext null
 
         UserUtteranceContext.set(phrase)
 
         val analysis = SmartContinuationEngine.analyze(context, phrase) ?: return@withContext null
-        if (!analysis.shouldAutoExecute) return@withContext null
+        if (!analysis.shouldAutoExecute || analysis.source != SmartContinuationEngine.ContinuationSource.INTENT_PATTERN) return@withContext null
 
         val target = analysis.suggestedTarget.takeIf { it.isNotBlank() }
         val result = executor.executeAsync(
@@ -40,19 +40,10 @@ object LearnedIntentExecutor {
             null
         )
 
-        val unproven = listOf("NEEDS_APPROVAL:", "BLOCKED:", "FAILED:", "FAILED/OUTCOME_UNKNOWN:",
-            "UNVERIFIED:", "NOT_CONFIGURED:").any(result::startsWith)
-        if (!unproven) IntentPatternLearner.recordPattern(
-            context = context,
-            phrase = phrase,
-            commandType = analysis.suggestedCommand,
-            target = target ?: "",
-            confirmedByUser = true
-        )
-
+        IntentPatternLearner.observe(context, phrase, analysis.suggestedCommand, target, null, result)
         FastPathResult(
             resultMessage = result,
-            spokenHint = if (unproven) result else analysis.suggestionText.ifBlank { result },
+            spokenHint = result,
             commandType = analysis.suggestedCommand
         )
     }

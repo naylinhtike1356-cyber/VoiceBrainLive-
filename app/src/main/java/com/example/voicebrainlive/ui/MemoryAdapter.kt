@@ -28,7 +28,8 @@ data class UnifiedMemoryItem(
     val isEditable: Boolean = true,
     val source: String = "Unknown",
     val confidencePercent: Int? = null,
-    val expiryAt: Long? = null
+    val expiryAt: Long? = null,
+    val shortcut: com.example.voicebrainlive.learning.IntentPatternLearner.IntentMatch? = null
 )
 
 class MemoryAdapter(

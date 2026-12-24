@@ -220,6 +220,10 @@
             android:background="@drawable/bg_edit_text"
             android:paddingHorizontal="12dp"
             android:layout_marginBottom="16dp" />
+        <Button android:id="@+id/btnRoutineDays" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginBottom="12dp" android:visibility="gone"
+            android:textColor="@color/assistant_primary_light" android:background="@drawable/bg_gem" />
 
         <!-- Section: Actions (Then) -->
         <TextView

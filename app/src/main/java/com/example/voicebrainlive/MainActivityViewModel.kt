@@ -125,6 +125,8 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
         com.example.voicebrainlive.usecases.AutomationCommandRunner(app).runVoiceRoutine(text)?.let {
             return@withContext formatLocalCommandResult(it)
         }
+        com.example.voicebrainlive.commands.ReviewedMessageInput.execute(text,
+            { phoneExecutor === executor },executor::executeAsync)?.let{return@withContext formatLocalCommandResult(it)}
         com.example.voicebrainlive.commands.ReviewedCallInput.execute(text,
             { phoneExecutor === executor },executor::executeAsync)?.let{return@withContext formatLocalCommandResult(it)}
         com.example.voicebrainlive.commands.OfflineDirectCommands.execute(text,
@@ -137,7 +139,9 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
         if (match == null) {
             app.getString(R.string.please_add_api_key)
         } else {
-            formatLocalCommandResult(executor.executeAsync(match.first, match.second, match.third))
+            val result = executor.executeAsync(match.first, match.second, match.third)
+            com.example.voicebrainlive.learning.IntentPatternLearner.observe(app, text, match.first, match.second, match.third, result)
+            formatLocalCommandResult(result)
         }
     }
 
@@ -149,16 +153,22 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
         val trimmed = text.trim()
         if (trimmed.isBlank()) return
 
-        currentUserInput = trimmed
-        UserUtteranceContext.set(trimmed)
-        _transcript.value = trimmed
-        com.example.voicebrainlive.commands.ChatUiBridge.notifyUser(trimmed)
+        val privateRequest = when {
+            com.example.voicebrainlive.commands.ReviewedMessageInput.target(trimmed) != null -> "စာပို့ရန် အတည်ပြုချက်"
+            com.example.voicebrainlive.commands.ReviewedCallInput.target(trimmed) != null -> "ခေါ်ဆိုရန် အတည်ပြုချက်"
+            else -> null
+        }
+        currentUserInput = privateRequest ?: trimmed
+        UserUtteranceContext.set(if (privateRequest == null) trimmed else null)
+        _transcript.value = privateRequest ?: trimmed
+        com.example.voicebrainlive.commands.ChatUiBridge.notifyUser(privateRequest ?: trimmed)
 
         viewModelScope.launch {
             // Explicit local controls precede learning, connectivity checks and every model/planner.
             val executor = ensurePhoneExecutor()
-            val reviewedCall=com.example.voicebrainlive.commands.ReviewedCallInput.target(trimmed)!=null
             val direct = com.example.voicebrainlive.usecases.AutomationCommandRunner(app).runVoiceRoutine(trimmed)
+                ?: com.example.voicebrainlive.commands.ReviewedMessageInput.execute(trimmed,
+                { phoneExecutor === executor },executor::executeAsync)
                 ?: com.example.voicebrainlive.commands.ReviewedCallInput.execute(trimmed,
                 { phoneExecutor === executor },executor::executeAsync) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(trimmed,
                 { phoneExecutor === executor }, executor::executeAsync) ?: com.example.voicebrainlive.commands.CompoundCommandExecutor.execute(trimmed,
@@ -170,7 +180,7 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
                 _statusMessage.value = display
                 _transcript.value = display
                 com.example.voicebrainlive.commands.ChatUiBridge.notifyAssistant(display)
-                if(!reviewedCall){saveConversationMemory(trimmed, display);VoiceHistory.add(app, trimmed, display)}
+                if(privateRequest == null){saveConversationMemory(trimmed, display);VoiceHistory.add(app, trimmed, display)}
                 listener?.onSpeakOfflineResponse(display)
                 return@launch
             }

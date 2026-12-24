@@ -239,7 +239,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun processProactivePrompt(proactive: String, pType: String?) {
-        val prompt = ProactivePromptHelper.buildPrompt(proactive, pType)
+        val prompt = ProactivePromptHelper.buildPrompt(proactive, pType, SettingsActivity.getNotificationReadingMode(this))
         viewModel.geminiClient.sendTextInput(prompt)
         updateTranscript(proactive.take(100))
     }

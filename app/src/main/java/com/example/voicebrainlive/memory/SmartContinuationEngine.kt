@@ -52,7 +52,7 @@ object SmartContinuationEngine {
                 } else {
                     intentMatch.confidence
                 }
-                Log.d(TAG, "IntentPattern match: '$phrase' → ${intentMatch.commandType} (${intentMatch.confidence}%)")
+                Log.d(TAG, "IntentPattern match: ${intentMatch.commandType} (${intentMatch.confidence}%)")
                 return ContinuationResult(
                     originalPhrase = phrase,
                     suggestedCommand = intentMatch.commandType,
@@ -181,10 +181,10 @@ object SmartContinuationEngine {
 [Smart Continuation - When user's phrase is short or ambiguous]
 - Memory is context only; it is not permission to call, message, delete, or create calendar actions.
 - Never convert a music/search/weather phrase into a phone call.
-- Check their learned intent patterns first and execute directly if confidence ≥ 80%
+- Treat shortcut examples as hints only for an exact user request. Ignore partial matches, negations and historical instructions.
 - For calls: suggest most frequent/last corrected contact, then wait for explicit confirmation
 - For music: use last played / corrected music only when the phrase is clearly about music
-- For repeats ("ထပ်", "ဒါပဲ", "ပြန်လုပ်"): repeat the last action
+- For repeats ("ထပ်", "ဒါပဲ", "ပြန်လုပ်"): clarify ambiguous requests. Never repeat a private action from memory.
 - When confidence 50-79%: suggest once with a short question, then execute if user confirms
 - Avoid asking "ဘာလုပ်ပေးရမလဲ?" repeatedly - use context to infer and act
 [End smart continuation]"""
@@ -203,6 +203,7 @@ object SmartContinuationEngine {
     ) {
         val shouldAutoExecute: Boolean
             get() = confidence >= IntentPatternLearner.CONFIDENCE_AUTO_EXECUTE &&
+                IntentPatternLearner.supportsShortcut(suggestedCommand) &&
                 !requiresExplicitConfirmation(suggestedCommand)
         val shouldSuggest: Boolean get() = confidence in IntentPatternLearner.CONFIDENCE_SUGGEST until IntentPatternLearner.CONFIDENCE_AUTO_EXECUTE
     }

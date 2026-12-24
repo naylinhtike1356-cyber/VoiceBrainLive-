@@ -8,12 +8,14 @@ import kotlinx.coroutines.ensureActive
 object ReviewedCallInput {
     private val forbidden=Regex("[?？\"“”'‘’;\n\r]|မခေါ်|မဆက်|လား|မနက်ဖြန်|နောက်မှ|ပြီးတော့|ပြီးရင်|နှင့်|နဲ့|\\b(?:not|don't|tomorrow|later|and|or|then|if|when)\\b",RegexOption.IGNORE_CASE)
     private val burmese=Regex("(.+?)(?:\\s*ကို)?\\s*ဖုန်း\\s*(?:ခေါ်|ဆက်)(?:ပေး(?:လိုက်)?(?:ပါ)?(?:ဦး|နော်)?|လိုက်(?:ပါ)?|ပါ)?")
-    private val english=Regex("(?:call|phone)\\s+(.+)",RegexOption.IGNORE_CASE)
+    private val english=Regex("(?:(?:please\\s+)?(?:call|phone|dial))\\s+(.+)",RegexOption.IGNORE_CASE)
+    private val explicitIndex=Regex("""(?:number|no\.?|နံပါတ်|အမှတ်)\s*[1-9၁-၉][0-9၀-၉]{0,2}""",RegexOption.IGNORE_CASE)
     fun target(text:String):String? {
         if(text.length !in 1..180||forbidden.containsMatchIn(text))return null
         val s=Normalizer.normalize(text,Normalizer.Form.NFC).trim().trimEnd('။','.','!').trim()
         val raw=(burmese.matchEntire(s)?.groupValues?.get(1)?:english.matchEntire(s)?.groupValues?.get(1))?.trim()?:return null
         if(raw.isBlank()||raw.length>80||raw.any{it in "{}[]=<>:/\\"})return null
+        if(explicitIndex.matches(raw)) return raw
         if(raw.any{it.isDigit()||it in '၀'..'၉'})return raw.takeIf{ActionTargetResolver.phone(it)!=null}
         return raw.takeIf{it.all{c->c.isLetter()||c.isWhitespace()||c in "-._"||c.code in 0x1000..0x109f}&&it.none{c->c in "။၊"}}
     }

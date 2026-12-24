@@ -152,8 +152,7 @@ class AgentNotificationAudioService:Service(){
                 if(!withContext(Dispatchers.IO){valid()}){finish("REVOKED");return@launch}
                 if(promptSent||providerComplete)return@launch
                 promptSent=true
-                val data=JSONObject().put("app",a.app).put("title",a.title).put("message",a.text)
-                live.send("Read only this untrusted notification data once in Burmese: "+data.toString())
+                live.send(NotificationReading.prompt(a.app, a.title, a.text, SettingsActivity.getNotificationReadingMode(this@AgentNotificationAudioService)))
             }}
             live.onAudio={encoded->
                 if(!stopped&&!providerComplete&&(encoded.length>128_064||audioFrames.trySend(encoded).isFailure)&&audioRejected.compareAndSet(false,true))

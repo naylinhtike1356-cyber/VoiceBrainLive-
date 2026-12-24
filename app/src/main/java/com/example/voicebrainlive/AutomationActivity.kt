@@ -313,7 +313,10 @@ class AutomationActivity : AppCompatActivity() {
     private fun loadAgentTasks() {
         val exactAllowed = com.example.voicebrainlive.routines.ExactAlarmPermissionHelper.canScheduleExactAlarms(this)
         binding.btnExactAlarmSettings.visibility = if (exactAllowed) View.GONE else View.VISIBLE
-        val routines = RoutineStorage.getAll(this).map { AgentItem.Routine(it) }
+        val routines = RoutineStorage.getAll(this).map {
+            RoutineScheduler.repairIfNeeded(this, it, exactAllowed)
+            AgentItem.Routine(it)
+        }
         val reminders = ReminderHelper.getReminders(this).map { AgentItem.Reminder(it) }
         
         val combined = (routines + reminders).sortedWith(compareBy<AgentItem> {
@@ -436,18 +439,48 @@ class AutomationActivity : AppCompatActivity() {
             "ဗုဒ္ဓဟူး (Wednesday)",
             "ကြာသပတေး (Thursday)",
             "သောကြာ (Friday)",
-            "စနေ (Saturday)"
+            "စနေ (Saturday)",
+            "စိတ်ကြိုက် ရက်များ ရွေးမယ်"
         )
         spinnerDay.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, dayList).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
-        val daySelection = when {
-            template.repeatDays.sorted() == listOf(2, 3, 4, 5, 6) || template.dayOfWeek == 8 -> 1
-            template.repeatDays.sorted() == listOf(1, 7) || template.dayOfWeek == 9 -> 2
-            template.dayOfWeek in 1..7 && template.repeatDays.size <= 1 -> template.dayOfWeek + 2
-            else -> 0
+        val days = com.example.voicebrainlive.routines.RoutineTime
+        var selectedDays = days.repeatDays(template.repeatDays, template.dayOfWeek)
+        val daySelection = when (selectedDays) {
+            days.WEEKDAYS -> 1
+            days.WEEKENDS -> 2
+            days.DAILY -> 0
+            else -> selectedDays.singleOrNull()?.plus(2) ?: 10
         }
         spinnerDay.setSelection(daySelection)
+        val customDays = view.findViewById<android.widget.Button>(R.id.btnRoutineDays)
+        fun showDays() {
+            customDays.visibility = if (spinnerDay.selectedItemPosition == 10) View.VISIBLE else View.GONE
+            customDays.text = days.label(selectedDays)
+        }
+        showDays()
+        spinnerDay.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) = showDays()
+            override fun onNothingSelected(p: android.widget.AdapterView<*>?) = Unit
+        }
+        customDays.setOnClickListener {
+            val checked = BooleanArray(7) { it + 1 in selectedDays }
+            val picker = AlertDialog.Builder(this).setTitle("လုပ်ဆောင်မယ့် ရက်များ")
+                .setMultiChoiceItems(days.dayNames.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+                .setPositiveButton(android.R.string.ok, null)
+                .setNegativeButton(android.R.string.cancel, null).show()
+            picker.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val updated = (1..7).filter { checked[it - 1] }
+                if (updated.isEmpty()) {
+                    android.widget.Toast.makeText(this, "အနည်းဆုံး တစ်ရက်ရွေးပါ", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    selectedDays = updated
+                    showDays()
+                    picker.dismiss()
+                }
+            }
+        }
 
         // Ringer Mode options
         val ringerList = listOf(
@@ -580,6 +613,7 @@ class AutomationActivity : AppCompatActivity() {
                 val useLiveAgent = switchLiveAgent.isChecked
 
                 val (dayOfWeek, repeatDays) = when {
+                    spinnerDay.selectedItemPosition == 10 -> 0 to selectedDays
                     isEdit && spinnerDay.selectedItemPosition == daySelection && template.repeatDays.isNotEmpty() ->
                         template.dayOfWeek to template.repeatDays
                     else -> when (spinnerDay.selectedItemPosition) {
@@ -728,12 +762,8 @@ class AutomationActivity : AppCompatActivity() {
 
                     // Schedule Time & Days
                     val timeStr = String.format("%02d:%02d", r.hour, r.minute)
-                    val daysStr = when {
-                        r.repeatDays.sorted() == listOf(2, 3, 4, 5, 6) || r.dayOfWeek == 8 -> "ရုံးဖွင့်ရက် (တနင်္လာ-သောကြာ)"
-                        r.repeatDays.sorted() == listOf(1, 7) || r.dayOfWeek == 9 -> "ရုံးပိတ်ရက် (စနေ-တနင်္ဂနွေ)"
-                        r.dayOfWeek in 1..7 -> dayNames[r.dayOfWeek]
-                        else -> "နေ့စဉ်"
-                    }
+                    val days = com.example.voicebrainlive.routines.RoutineTime
+                    val daysStr = days.label(days.repeatDays(r.repeatDays, r.dayOfWeek))
                     holder.tvTime.text = "$daysStr $timeStr"
                     if (r.enabled) {
                         val schedule = RoutineScheduler.currentSchedule(ctx, r.id)

@@ -247,12 +247,14 @@ class VoiceLiveService : Service() {
                             type == "native_announcement"
                         )
                         isNotificationReplyExecuted = false
+                        currentUserInput = "🎤"
+                        currentAiResponse = ""
                         notificationReplyAuthorized = false
                         isNotificationAnnouncementCompleted = false
                         hasUserSpokenInNotificationSession = false
                         proactiveMsg = if (!type.isNullOrBlank()) {
 
-                            com.example.voicebrainlive.usecases.ProactivePromptHelper.buildPrompt(rawMsg, type)
+                            com.example.voicebrainlive.usecases.ProactivePromptHelper.buildPrompt(rawMsg, type, SettingsActivity.getNotificationReadingMode(this))
                         } else {
                             rawMsg
                         }
@@ -451,7 +453,10 @@ class VoiceLiveService : Service() {
 
         geminiClient = GeminiLiveClient(apiKey, model = geminiModel, voice = voice, systemInstructionExtra = systemExtra, automationContext = applicationContext) { cmd, target, value ->
             if (agentSpeechTicket != null) return@GeminiLiveClient "Announcement only: tool execution is disabled."
-            Log.d(TAG, "Command received: $cmd, target=$target, value=$value")
+            Log.d(TAG, "Command received: $cmd")
+            if (isNotificationSession && !hasUserSpokenInNotificationSession) {
+                return@GeminiLiveClient "BLOCKED: Notification data cannot authorize commands."
+            }
             val replyCmds = setOf(
                 "send_messenger", "send_whatsapp", "send_sms", "send_facebook_message", "messenger", "whatsapp"
             )
@@ -459,6 +464,11 @@ class VoiceLiveService : Service() {
 
             if (cmd in replyCmds) {
                 if (isNotificationSession) {
+                    val channel = com.example.voicebrainlive.notifications.NotificationReading.replyTool(currentNotifPkg)
+                    if (isNotificationReplyExecuted || currentNotifSender.isBlank() || channel == null ||
+                        com.example.voicebrainlive.commands.CommandSafetyPolicy.canonical(cmd) != channel) {
+                        return@GeminiLiveClient "BLOCKED: Reply channel unavailable or already reviewed."
+                    }
                     // Wait briefly (up to 500ms) in case user speech transcript is in flight
                     if (!hasUserSpokenInNotificationSession && (currentUserInput.isBlank() || currentUserInput == "🎤")) {
                         var waited = 0
@@ -489,14 +499,14 @@ class VoiceLiveService : Service() {
                             lowerWords.any { it in setOf("no", "stop", "cancel") }
 
                     if (isDismissed && !ActionDispatcher.isExplicitReplyRequest(currentUserInput)) {
-                        Log.w(TAG, "Blocked reply in notification session: user dismissed ($currentUserInput)")
+                        Log.w(TAG, "Notification dismissed")
                         return@GeminiLiveClient "FAILED: အသုံးပြုသူက စာမပို့ရန် ပယ်ဖျက်ထားပါသည်။"
                     }
 
                     // 3. USER AUTHORIZATION / INTENT
                     val isExplicit = notificationReplyAuthorized || ActionDispatcher.isExplicitReplyRequest(currentUserInput)
                     if (!isExplicit) {
-                        Log.w(TAG, "Blocked reply in notification session: user did not command to reply ($currentUserInput)")
+                        Log.w(TAG, "No explicit reply request")
                         return@GeminiLiveClient "FAILED: မက်ဆင်ဂျာ notification ရောက်ရုံဖြင့် စာမပို့ပါ။ သင်က ပြန်စာပို့ရန် အမိန့်ပေးပါ။"
                     }
 
@@ -520,11 +530,7 @@ class VoiceLiveService : Service() {
                         }
                     }
 
-                    if (!candidate.isNullOrBlank()) {
-                        effectiveValue = candidate
-                    } else if (!value.isNullOrBlank()) {
-                        effectiveValue = value
-                    }
+                    effectiveValue = candidate
 
                     if (effectiveValue.isNullOrBlank()) {
                         Log.w(TAG, "Blocked reply in notification session: empty reply message")
@@ -553,7 +559,7 @@ class VoiceLiveService : Service() {
                 }
             }
 
-            val effectiveTarget = if (cmd in replyCmds && target.isNullOrBlank() && currentNotifSender.isNotBlank()) {
+            val effectiveTarget = if (cmd in replyCmds && isNotificationSession && currentNotifSender.isNotBlank()) {
                 currentNotifSender
             } else {
                 target
@@ -782,7 +788,7 @@ class VoiceLiveService : Service() {
             updateOverlayUi()
         }
 
-                client.onInputTranscript = { text ->
+        client.onInputTranscript = { text ->
             if (text.isNotBlank()) {
                 com.example.voicebrainlive.learning.UserUtteranceContext.set(text)
                 if (com.example.voicebrainlive.agent.AgentExecutionController.isStopCommand(text) &&
@@ -792,13 +798,20 @@ class VoiceLiveService : Service() {
                 ) {
                     handleStopAgentIntent("အသံဖြင့် 'ရပ်' ဟု ခိုင်းသဖြင့် ရပ်တန့်လိုက်ပါပြီ။")
                 }
-                val normalized = text.trim().lowercase()
+                val spoken = if (isNotificationSession && hasUserSpokenInNotificationSession && currentUserInput != "🎤") {
+                    when {
+                        text.startsWith(currentUserInput) -> text
+                        currentUserInput.endsWith(text) -> currentUserInput
+                        else -> currentUserInput + text
+                    }.take(4096)
+                } else text
+                val normalized = spoken.trim().lowercase()
                 hasUserSpokenInNotificationSession = true
                 if (isNotificationSession && isExplicitReplyRequest(normalized)) {
                     notificationReplyAuthorized = true
                     Log.d(TAG, "Explicit notification reply intent detected")
                 }
-                currentUserInput = text
+                currentUserInput = spoken
 
                 lastTranscriptText = text
                 if (com.example.voicebrainlive.routines.WakeAlarmService.active &&
@@ -853,8 +866,10 @@ class VoiceLiveService : Service() {
                 }
             }
             if (currentAiResponse.isNotBlank()) {
-                VoiceHistory.add(this, currentUserInput, currentAiResponse.trim())
-                saveConversationMemory(currentUserInput, currentAiResponse)
+                if (!isNotificationSession) {
+                    VoiceHistory.add(this, currentUserInput, currentAiResponse.trim())
+                    saveConversationMemory(currentUserInput, currentAiResponse)
+                }
                 currentAiResponse = ""
                 currentUserInput = "🎤"
             }
@@ -885,8 +900,10 @@ class VoiceLiveService : Service() {
 
         client.onInterrupted = {
             if (currentAiResponse.isNotBlank()) {
-                VoiceHistory.add(this, currentUserInput, currentAiResponse.trim() + " (Interrupted)")
-                saveConversationMemory(currentUserInput, currentAiResponse.trim() + " (Interrupted)")
+                if (!isNotificationSession) {
+                    VoiceHistory.add(this, currentUserInput, currentAiResponse.trim() + " (Interrupted)")
+                    saveConversationMemory(currentUserInput, currentAiResponse.trim() + " (Interrupted)")
+                }
                 currentAiResponse = ""
                 currentUserInput = "🎤"
             }
@@ -1075,13 +1092,16 @@ class VoiceLiveService : Service() {
     }
 
     fun sendTextInput(text: String) {
-        currentUserInput = if (com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null) "ခေါ်ဆိုရန် အတည်ပြုချက်" else "⌨️ $text"
+        val messageRequest = com.example.voicebrainlive.commands.ReviewedMessageInput.target(text) != null
+        currentUserInput = if (messageRequest) "စာပို့ရန် အတည်ပြုချက်" else if (com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null) "ခေါ်ဆိုရန် အတည်ပြုချက်" else "⌨️ $text"
         val hasRoutine = com.example.voicebrainlive.routines.RoutineStorage.matchingVoiceRoutines(this, text).isNotEmpty()
-        if (hasRoutine || OfflineCommandMatcher.matchDirectAction(text) != null || com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null || com.example.voicebrainlive.commands.CompoundCommandExecutor.parseSteps(text) != null) {
+        if (messageRequest || hasRoutine || OfflineCommandMatcher.matchDirectAction(text) != null || com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null || com.example.voicebrainlive.commands.CompoundCommandExecutor.parseSteps(text) != null) {
             // This method receives direct user text, never model/proactive tool-result text.
             val executor = phoneExecutor ?: PhoneCommandExecutor(this).also { phoneExecutor = it }
             serviceScope.launch {
                 val result = com.example.voicebrainlive.usecases.AutomationCommandRunner(this@VoiceLiveService).runVoiceRoutine(text)
+                    ?: com.example.voicebrainlive.commands.ReviewedMessageInput.execute(text,
+                    { phoneExecutor === executor && serviceJob.isActive }, executor::executeAsync)
                     ?: com.example.voicebrainlive.commands.ReviewedCallInput.execute(text,
                     { phoneExecutor === executor && serviceJob.isActive }, executor::executeAsync) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(text,
                     { phoneExecutor === executor && serviceJob.isActive }, executor::executeAsync) ?: com.example.voicebrainlive.commands.CompoundCommandExecutor.execute(text,

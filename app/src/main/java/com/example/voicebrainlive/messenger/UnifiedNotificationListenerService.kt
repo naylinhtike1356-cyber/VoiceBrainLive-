@@ -101,6 +101,8 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
         val messageText = extractMessageText(sbn)
         val title = if (sender.isNotBlank()) sender else extractSender(sbn)
         if (title.isBlank() && messageText.isBlank()) return
+        if (sbn.notification.visibility == android.app.Notification.VISIBILITY_SECRET ||
+            com.example.voicebrainlive.notifications.AnnouncementQueue.secret.containsMatchIn("$title $messageText")) return
 
         // Deduplication: Only trigger AI if EITHER the name/title or text is different
         val key = sbn.key
@@ -144,11 +146,12 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
                     com.example.voicebrainlive.agent.nativeapps.NativeAgentSettings.status(this, "STORAGE_UNAVAILABLE")
                 }
             } else {
+                if ((getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isDeviceLocked) return
                 if (isMessagingApp) {
                     val cleanSender = stripMessageCount(sender).ifBlank { title.ifBlank { appLabel } }
-                    launchAiReplySession(pkg, cleanSender, messageText)
+                    launchAiReplySession(pkg, cleanSender, messageText.take(480))
                 } else {
-                    launchGeneralNotificationSession(pkg, appLabel, title, messageText)
+                    launchGeneralNotificationSession(pkg, appLabel, title, messageText.take(480))
                 }
             }
         }
@@ -203,7 +206,8 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
         lastNotifiedSender = sender
         lastNotifiedTime = System.currentTimeMillis()
 
-        val payload = "sender=$sender&msg=$messageText&pkg=$packageName&app=$appLabel"
+        fun encode(part: String) = java.net.URLEncoder.encode(part, "UTF-8")
+        val payload = "sender=${encode(sender)}&msg=${encode(messageText)}&pkg=${encode(packageName)}&app=${encode(appLabel)}"
         val base64Payload = "MESSENGER_REPLY_V2:" + android.util.Base64.encodeToString(payload.toByteArray(), android.util.Base64.NO_WRAP)
 
         launchPyitTineHtaungOverlaySession(
@@ -227,7 +231,8 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
         lastNotifiedSender = title
         lastNotifiedTime = System.currentTimeMillis()
 
-        val payload = "app=$appLabel&title=$title&msg=$messageText"
+        fun encode(part: String) = java.net.URLEncoder.encode(part, "UTF-8")
+        val payload = "app=${encode(appLabel)}&title=${encode(title)}&msg=${encode(messageText)}"
         val base64Payload = "APP_NOTIFICATION_V1:" + android.util.Base64.encodeToString(payload.toByteArray(), android.util.Base64.NO_WRAP)
 
         launchPyitTineHtaungOverlaySession(
@@ -265,21 +270,19 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
             val liveInstance = com.example.voicebrainlive.VoiceLiveService.instance
             if (liveInstance != null) {
                 liveInstance.onStartCommand(serviceIntent, 0, 0)
-                Log.d(TAG, "Dispatched proactive notification directly to existing VoiceLiveService instance for '$appLabel' ($sender)")
+                Log.d(TAG, "Notification passed to active session")
             } else {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     startForegroundService(serviceIntent)
                 } else {
                     startService(serviceIntent)
                 }
-                Log.d(TAG, "Launched Pyit Tine Htaung AI Mascot Overlay session for '$appLabel' ($sender)")
+                Log.d(TAG, "Opened notification overlay")
             }
         } catch (e: Exception) {
             Log.w(TAG, "Android blocked the native agent overlay: ${e.message}")
             showAgentOpenNotification()
-            if (fallbackText.isNotBlank()) {
-                speakOut(fallbackText)
-            }
+            // Never read the complete body as a fallback when summary mode was selected.
         }
     }
 
@@ -292,7 +295,7 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
         if (text.isBlank()) return
         val ttsHelper = com.example.voicebrainlive.tts.TtsUnifiedInterface(this)
         ttsHelper.speakLocalDirect(text, isCalm = true)
-        Log.d(TAG, "Playback TTS speaking: ${text.take(80)}")
+        Log.d(TAG, "Notification playback requested")
     }
 
     private fun showAgentOpenNotification() {
@@ -301,12 +304,13 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
 
     private fun sendNotificationBroadcast(sender: String, message: String, packageName: String) {
         val intent = Intent(ACTION_MESSENGER_INCOMING).apply {
+            setPackage(this@UnifiedNotificationListenerService.packageName)
             putExtra(EXTRA_SENDER, sender)
             putExtra(EXTRA_MESSAGE, message)
             putExtra(EXTRA_PACKAGE, packageName)
         }
         sendBroadcast(intent)
-        Log.d(TAG, "Broadcast sent for AI awareness: $sender → ${message.take(40)}")
+        Log.d(TAG, "Private notification broadcast sent")
     }
 
     companion object {

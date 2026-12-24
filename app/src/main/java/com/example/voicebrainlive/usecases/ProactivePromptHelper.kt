@@ -2,7 +2,7 @@ package com.example.voicebrainlive.usecases
 
 object ProactivePromptHelper {
 
-    fun buildPrompt(proactive: String, type: String?): String {
+    fun buildPrompt(proactive: String, type: String?, readingMode: String = "summary"): String {
         return when (type) {
             "calendar_partner" -> "PROACTIVE CALENDAR ALERT: $proactive. Skip greetings, start in Burmese."
             "location_home" -> "PROACTIVE LOCATION GREETING: Home. Warm welcome in Burmese."
@@ -43,39 +43,13 @@ object ProactivePromptHelper {
                     message = parts.getOrNull(2) ?: "a message"
                 }
 
-                val toolName = when {
-                    appLabel.equals("WhatsApp", ignoreCase = true) -> "send_whatsapp"
-                    appLabel.contains("SMS", ignoreCase = true) -> "send_sms"
-                    else -> "send_messenger"
+                val replyTool = when {
+                    appLabel.equals("WhatsApp", true) -> "send_whatsapp"
+                    appLabel.contains("SMS", true) -> "send_sms"
+                    appLabel.equals("Messenger", true) -> "send_messenger"
+                    else -> null
                 }
-
-                val naturalBurmeseBase = if (message.isNotBlank() && message != "no text") {
-                    "အစ်ကိုခင်ဗျာ၊ $appLabel ကနေ $sender က '$message' လို့ စာပို့ထားပါတယ်ခင်ဗျာ။"
-                } else {
-                    "အစ်ကိုခင်ဗျာ၊ $appLabel ကနေ $sender ဆီက မက်ဆေ့ခ်ျ ရောက်ရှိလာပါတယ်ခင်ဗျာ။"
-                }
-
-                """
-                CRITICAL INSTRUCTION - PERSONAL ASSISTANT MESSAGE NOTIFICATION:
-                You are the user's dedicated personal AI assistant speaking warmly, politely, and naturally in Burmese (စက်ရုပ်အသံလုံးဝမဟုတ်ဘဲ လူသားကိုယ်ပိုင်လက်ထောက်ပီပီ သဘာဝကျကျ အသိပေးပြောကြားပါ).
-                Announce this incoming message to the user:
-                App: $appLabel
-                Sender: $sender
-                Message: $message
-
-                Preferred Natural Phrasing:
-                "$naturalBurmeseBase"
-
-                STRICT ZERO-TOLERANCE RULES:
-                1. DO NOT translate the message '$message' into English if it is already in Burmese. Keep the sender's original words authentic and clear.
-                2. If the message is in English or foreign language, convey what $sender sent naturally and clearly in Burmese so the user understands effortlessly.
-                3. Deliver the announcement like a real respectful personal assistant ("အစ်ကိုခင်ဗျာ / လူကြီးမင်းခင်ဗျာ ...").
-                4. CRITICAL: DO NOT CALL ANY TOOL. DO NOT call $toolName or any other tool on your own without explicit user command.
-                5. Stop speaking immediately after announcing and wait silently.
-                6. STRICT ZERO-UNSOLICITED SENDING: If the user stays silent, says nothing, makes background noise, or dismisses ("ရပြီ", "တော်ပြီ", "မလိုဘူး", "မပို့နဲ့", "cancel"), NEVER call $toolName or any reply tool. Stay completely silent.
-                7. EXACT USER WORDS ONLY: When the user explicitly tells you to reply (e.g. "အပြင်ရောက်နေတယ် လို့ ပြန်ပြောပေးပါ"), extract ONLY the user's exact spoken words ("အပြင်ရောက်နေတယ်") as the 'value' argument. DO NOT paraphrase, DO NOT embellish, DO NOT add greetings like "မင်္ဂလာပါ" or "ခင်ဗျာ", and DO NOT add AI pleasantries like "သူက ပြောခိုင်းလိုက်ပါတယ်". Send ONLY what the user said word-for-word.
-                8. NEVER ECHO: NEVER send the incoming sender's message ('$message') back to them.
-                """.trimIndent()
+                com.example.voicebrainlive.notifications.NotificationReading.prompt(appLabel, sender, message, readingMode, replyTool)
             }
             "app_notification" -> {
                 var appLabel = "Notification"
@@ -103,34 +77,7 @@ object ProactivePromptHelper {
                     message = proactive
                 }
 
-                val content = if (title.isNotBlank() && message.isNotBlank() && !title.equals(message, ignoreCase = true)) {
-                    "$title - $message"
-                } else {
-                    title.ifBlank { message }
-                }
-
-                val naturalBurmeseBase = if (content.isNotBlank()) {
-                    "အစ်ကိုခင်ဗျာ၊ $appLabel ကနေ '$content' ဆိုတဲ့ အသိပေးချက် ရောက်ရှိပါတယ်ခင်ဗျာ။"
-                } else {
-                    "အစ်ကိုခင်ဗျာ၊ $appLabel ကနေ အသိပေးချက် အသစ်တစ်ခု ရောက်ရှိလာပါတယ်ခင်ဗျာ။"
-                }
-
-                """
-                CRITICAL INSTRUCTION - PERSONAL ASSISTANT APP NOTIFICATION:
-                You are the user's dedicated personal AI assistant speaking warmly, politely, and naturally in Burmese (စက်ရုပ်အသံလုံးဝမဟုတ်ဘဲ လူသားကိုယ်ပိုင်လက်ထောက်ပီပီ သဘာဝကျကျ အသိပေးပြောကြားပါ).
-                Announce this app notification to the user:
-                App: $appLabel
-                Content: $content
-
-                Preferred Natural Phrasing:
-                "$naturalBurmeseBase"
-
-                STRICT ZERO-TOLERANCE RULES:
-                1. DO NOT sound like a cold robot reading raw code or template strings. Speak fluidly, warmly, and respectfully in natural colloquial Burmese ("အစ်ကိုခင်ဗျာ / လူကြီးမင်းခင်ဗျာ ...").
-                2. If the notification is from a bank or payment app (e.g. KBZPay, Wave, AYA, K-Bank), summarize the transaction clearly and accurately in Burmese.
-                3. If the content is in English or foreign language, explain what it means naturally in Burmese so the user understands immediately. If in Burmese, preserve the meaning accurately.
-                4. CRITICAL: DO NOT CALL ANY TOOL. Wait silently after announcing.
-                """.trimIndent()
+                com.example.voicebrainlive.notifications.NotificationReading.prompt(appLabel, title, message, readingMode)
             }
             else -> "CRITICAL: SKIP GREETINGS. Content: $proactive"
         }

@@ -246,8 +246,7 @@ class PhoneCommandExecutor(private val context: Context) {
                 executeFallback(commandType, target, value)
             }
             com.example.voicebrainlive.ActionRecordManager.recordAction(context, "Command", "Result: responsePresent=${result.isNotBlank()}")
-            if (CommandSafetyPolicy.classify(commandType) == CommandSafetyPolicy.Classification.SAFE)
-                recordLearnedIntentPattern(commandType, target, value)
+            // Only the calling user-input path can pair an observed result with its exact phrase.
             result
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) {
@@ -474,35 +473,6 @@ class PhoneCommandExecutor(private val context: Context) {
     private fun repeatLast(): String {
         val text = LastResponseStore.get()
         return if (text.isBlank()) "Nothing to repeat yet. Ask something first." else text
-    }
-
-    private fun recordLearnedIntentPattern(commandType: String, target: String?, value: String?) {
-        val learnableCommands = setOf(
-            "make_call", "call", "call_contact", "play_spotify", "play_music", "web_search", "search",
-            "send_sms", "set_alarm", "set_reminder", "open_app", "navigate_to", "search_news",
-            "save_note", "get_weather", "weather", "toggle_flashlight", "turn_on_flashlight",
-            "pause_music", "resume_music", "next_track", "previous_track"
-        )
-        val cmd = commandType.lowercase()
-        if (cmd !in learnableCommands) return
-
-        val userPhrase = UserUtteranceContext.consume() ?: UserUtteranceContext.peek()
-        val phrase = when {
-            !userPhrase.isNullOrBlank() && userPhrase.length in 2..80 -> userPhrase
-            !target.isNullOrBlank() && target.length in 2..80 && target.split(" ").size <= 8 -> target
-            else -> return
-        }
-        val patternTarget = when {
-            !target.isNullOrBlank() -> target
-            !value.isNullOrBlank() -> value
-            else -> ""
-        }
-        IntentPatternLearner.recordPattern(
-            context = context,
-            phrase = phrase,
-            commandType = cmd,
-            target = patternTarget
-        )
     }
 
     private fun savePreference(key: String, value: String): String {

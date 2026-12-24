@@ -55,10 +55,7 @@ fun OverlayLiveCardScreen(
                     .clickable { onMinimize() },
                 contentAlignment = Alignment.Center
             ) {
-                JarvisArcReactorCore(
-                    voiceStatus = voiceStatus,
-                    modifier = Modifier.size(60.dp)
-                )
+                AnimatedRobotAvatar(voiceStatus, Modifier.size(64.dp))
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -67,10 +64,10 @@ fun OverlayLiveCardScreen(
             Column(modifier = Modifier.weight(1f)) {
                 val statusLabel = when {
                     agentState.isRunning -> "🤖 Agent လုပ်ဆောင်နေသည်..."
-                    voiceStatus == VoiceStatus.SPEAKING -> "🗣️ J.A.R.V.I.S. ဖြေကြားနေသည်..."
+                    voiceStatus == VoiceStatus.SPEAKING -> "ဖြေကြားနေသည်..."
                     voiceStatus == VoiceStatus.LISTENING -> "🎙️ နားထောင်နေသည်..."
                     voiceStatus == VoiceStatus.PROCESSING -> "🧠 စဉ်းစားနေသည်..."
-                    else -> if (statusText.isNotBlank()) statusText else "✨ J.A.R.V.I.S. Ready"
+                    else -> if (statusText.isNotBlank()) statusText else "အသင့်ရှိပါတယ်"
                 }
                 Text(
                     text = statusLabel,

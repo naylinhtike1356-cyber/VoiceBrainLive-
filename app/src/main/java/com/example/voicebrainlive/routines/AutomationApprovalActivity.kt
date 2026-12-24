@@ -61,7 +61,9 @@ class AutomationApprovalActivity : FragmentActivity() {
         val headerSubtitle = TextView(this).apply {
             text = when (shown.command) {
                 "make_call" -> "📞 ဖုန်းခေါ်ဆိုမှုအတွက် အတည်ပြုချက် လိုအပ်ပါသည် (ဖုန်းခေါ်ဆိုပါမည်)"
-                "send_sms", "send_messenger", "send_whatsapp", "send_email", "send_to_notion" ->
+                "send_messenger", "send_whatsapp" ->
+                    "အတည်ပြုပြီးလျှင် စာမူကို အက်ပ်ထဲသို့ လွှဲပေးမည်။ လက်ခံသူကို ကိုယ်တိုင်ရွေးပြီး Send နှိပ်မှ ပို့မည်။"
+                "send_sms", "send_email", "send_to_notion" ->
                     "✉️ ပေးပို့မှုအတွက် အတည်ပြုချက် လိုအပ်ပါသည် (ပြင်ပသို့ စာ/အချက်အလက် ပေးပို့ပါမည်)"
                 "delete_note", "clear_notes", "delete_contact", "delete_notion_note" ->
                     "🗑️ ဖျက်သိမ်းမှုအတွက် အတည်ပြုချက် လိုအပ်ပါသည် (ဒေတာ အပြီးအပိုင် ဖျက်ပါမည်)"

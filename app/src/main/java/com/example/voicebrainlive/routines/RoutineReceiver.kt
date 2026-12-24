@@ -26,15 +26,18 @@ class RoutineReceiver : BroadcastReceiver() {
         val isPre = intent.action == ACTION_ROUTINE_PRE
         val routine = if (id >= 0) RoutineStorage.getById(context, id)?.takeIf { it.enabled } ?: return else null
         if (occurrence > 0 && RoutineScheduler.currentSchedule(context, id)?.at != occurrence) return
-        val type = intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_TYPE) ?: "reminder"
-        val message = intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_MESSAGE) ?: ""
-        val musicQuery = intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_MUSIC_QUERY) ?: ""
-        val reminderText = intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_REMINDER_TEXT) ?: ""
-        val routineName = intent.getStringExtra("extra_automation_name") ?: ""
-        val ringerMode = intent.getStringExtra("extra_automation_ringer_mode") ?: ""
-        val volumePercent = intent.getIntExtra("extra_automation_volume_percent", -1)
-        val sleepTimerMinutes = intent.getIntExtra("extra_automation_sleep_timer_minutes", 0)
-        val actionsSequence = intent.getStringExtra("extra_automation_actions_sequence") ?: ""
+        // Fetch current data by ID. An outdated pre-reminder cannot trigger the main task.
+        if (isPre && routine != null && (routine.reminderMinutesBefore <= 0 || routine.reminderText.isBlank() ||
+                occurrence in 1L..System.currentTimeMillis())) return
+        val type = routine?.type ?: intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_TYPE) ?: "reminder"
+        val message = routine?.message ?: intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_MESSAGE) ?: ""
+        val musicQuery = routine?.musicQuery ?: intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_MUSIC_QUERY) ?: ""
+        val reminderText = routine?.reminderText ?: intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_REMINDER_TEXT) ?: ""
+        val routineName = routine?.name ?: intent.getStringExtra("extra_automation_name") ?: ""
+        val ringerMode = routine?.ringerMode ?: intent.getStringExtra("extra_automation_ringer_mode") ?: ""
+        val volumePercent = routine?.volumePercent ?: intent.getIntExtra("extra_automation_volume_percent", -1)
+        val sleepTimerMinutes = routine?.sleepTimerMinutes ?: intent.getIntExtra("extra_automation_sleep_timer_minutes", 0)
+        val actionsSequence = routine?.actionsSequence ?: intent.getStringExtra("extra_automation_actions_sequence") ?: ""
         
         if (occurrence > 0 && !AutomationExecutionLedger.tryClaim(context, id, type, isPre, occurrence)) return
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -45,8 +48,8 @@ class RoutineReceiver : BroadcastReceiver() {
         wakeLock.acquire(30_000L)
 
         try {
-            val shouldSpeak = intent.getBooleanExtra(MainActivity.EXTRA_AUTOMATION_SPEAK, true)
-            val announceText = intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_ANNOUNCE).orEmpty().ifBlank {
+            val shouldSpeak = routine?.useLiveAgent ?: intent.getBooleanExtra(MainActivity.EXTRA_AUTOMATION_SPEAK, true)
+            val announceText = if (isPre) reminderText else intent.getStringExtra(MainActivity.EXTRA_AUTOMATION_ANNOUNCE).orEmpty().ifBlank {
                 com.example.voicebrainlive.usecases.AssistantAutomationPayload.buildCalmAnnounce(type, message, musicQuery, isPre)
             }
 
@@ -91,7 +94,9 @@ class RoutineReceiver : BroadcastReceiver() {
     }
 
     private fun executeFallbackInReceiver(context: Context, routine: RoutineStorage.RoutineItem) {
+        // Silent commands can still run in-process. An interactive reminder needs a live broadcast.
         val pending = goAsync()
+        if (pending == null && routine.useLiveAgent) return onStartBlocked(context, routine.id, false)
         val appContext = context.applicationContext ?: context
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -110,7 +115,7 @@ class RoutineReceiver : BroadcastReceiver() {
                 AutomationExecutionLedger.record(appContext, routine.id, AutomationExecutionLedger.Result.BLOCKED)
                 com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(appContext)
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }

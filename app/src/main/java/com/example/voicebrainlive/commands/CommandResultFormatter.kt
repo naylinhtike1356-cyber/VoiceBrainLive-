@@ -23,11 +23,11 @@ object CommandResultFormatter {
         }
 
         if (trimmed.startsWith("NEEDS_APPROVAL:")) {
-            return "📞 ဖုန်းခေါ်ဆိုရန် အတည်ပြုချက် တောင်းခံထားပါသည်။ မျက်နှာပြင်ပေါ်တွင် အတည်ပြုပေးပါ"
+            return "လုပ်ဆောင်မယ့်အချက်တွေကို မျက်နှာပြင်ပေါ်မှာ စစ်ပြီး အတည်ပြုပေးပါ။"
         }
 
         if (trimmed.startsWith("BLOCKED: Exact target, destination or scope မရှင်းလင်းပါ။")) {
-            return "ဖုန်းခေါ်ဆိုမည့်သူ သို့မဟုတ် ဖုန်းနံပါတ်ကို ရှာမတွေ့ပါ။ အမည် သို့မဟုတ် ဖုန်းနံပါတ် အတိအကျ ပြောပေးပါ"
+            return "လက်ခံသူ ဒါမှမဟုတ် အသုံးပြုမယ့် app ကို အတည်မပြုနိုင်ပါ။ အမည်၊ ဖုန်းနံပါတ်နဲ့ app ကို စစ်ပေးပါ။"
         }
 
         if (trimmed.startsWith("BLOCKED: STALE_CALL_INPUT")) {
