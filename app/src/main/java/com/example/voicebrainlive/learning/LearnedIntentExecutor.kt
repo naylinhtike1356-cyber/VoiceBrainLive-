@@ -30,17 +30,29 @@ object LearnedIntentExecutor {
 
         UserUtteranceContext.set(phrase)
 
-        val analysis = SmartContinuationEngine.analyze(context, phrase) ?: return@withContext null
-        if (!analysis.shouldAutoExecute || analysis.source != SmartContinuationEngine.ContinuationSource.INTENT_PATTERN) return@withContext null
+        val analysis = SmartContinuationEngine.analyze(context, phrase)
+        if (analysis == null || !analysis.shouldAutoExecute || analysis.source != SmartContinuationEngine.ContinuationSource.INTENT_PATTERN) {
+            if (!PersonalClassifier.valid(phrase)) return@withContext null
+            val prediction = PersonalClassifier.train(context)?.predict(phrase) ?: return@withContext null
+            if (!IntentPatternLearner.enabled(context)) return@withContext null
+            val answer = executor.executeAsync(prediction.tool, null, prediction.mode)
+            // Never teach the model from its own guesses.
+            return@withContext FastPathResult(answer, answer, prediction.tool)
+        }
 
         val target = analysis.suggestedTarget.takeIf { it.isNotBlank() }
+        val mode = when (analysis.suggestedCommand) {
+            "get_current_time", "get_time" -> "time"
+            "get_current_date", "get_date" -> "date"
+            else -> null
+        }
         val result = executor.executeAsync(
             analysis.suggestedCommand,
             target,
-            null
+            mode
         )
 
-        IntentPatternLearner.observe(context, phrase, analysis.suggestedCommand, target, null, result)
+        IntentPatternLearner.observe(context, phrase, analysis.suggestedCommand, target, mode, result)
         FastPathResult(
             resultMessage = result,
             spokenHint = result,

@@ -47,6 +47,7 @@ object IntentPatternLearner {
     private fun controls(context: Context) = context.getSharedPreferences("intent_learning_controls", Context.MODE_PRIVATE)
     fun enabled(context: Context) = controls(context).getBoolean("enabled", true)
     @Synchronized fun setEnabled(context: Context, enabled: Boolean) {
+        if (!enabled) PersonalClassifier.reset()
         controls(context).edit().putBoolean("enabled", enabled).apply()
     }
 
@@ -58,7 +59,9 @@ object IntentPatternLearner {
 
     /** Only learn single, successful user requests. Never synthesize a phrase from a tool target. */
     fun observe(context: Context, phrase: String?, command: String, target: String?, value: String?, result: String) {
-        if (phrase.isNullOrBlank() || phrase.length > MAX_PHRASE_LEN || !value.isNullOrBlank()) return
+        if (phrase.isNullOrBlank() || phrase.length > MAX_PHRASE_LEN) return
+        if (!value.isNullOrBlank() && !(command in setOf("get_time","get_current_time","get_date","get_current_date") &&
+                value in setOf("time","date","time_only","date_only"))) return
         if (!supportsShortcut(command) || command == "run_macro") return
         val subject = target.orEmpty().trim()
         if (privateOrMixed.containsMatchIn(phrase) || privateOrMixed.containsMatchIn(subject)) return
@@ -72,13 +75,19 @@ object IntentPatternLearner {
             else -> false
         }
         if (success && !result.startsWith("FAILED") && !result.startsWith("UNVERIFIED"))
-            recordPattern(context, phrase, command, subject)
+            recordPattern(context, phrase, when (value) {
+                "time", "time_only" -> "get_current_time"
+                "date", "date_only" -> "get_current_date"
+                else -> command
+            }, subject)
     }
 
     private val privateOrMixed = Regex(
         """[\r\n;@]|[0-9၀-၉]{4}|\b(?:pin|otp|code|key|password|sms|reply|call|send|then|and|don't|not)\b|စကားဝှက်|လျှို့ဝှက်|ဖုန်းခေါ်|စာပို့|ပြီးရင်|ပြီးတော့|မလုပ်|မဖွင့်""",
         RegexOption.IGNORE_CASE
     )
+
+    internal fun safeExample(text: String) = text.trim().length in 4..60 && !privateOrMixed.containsMatchIn(text)
 
     @Synchronized private fun load(context: Context): JSONObject {
         return try {
@@ -95,6 +104,7 @@ object IntentPatternLearner {
     }
 
     private fun save(context: Context, obj: JSONObject) {
+        PersonalClassifier.reset()
         val destination = getFile(context).toPath()
         val pending = destination.resolveSibling("$FILE_NAME.pending")
         try {
@@ -314,6 +324,7 @@ object IntentPatternLearner {
      * Clear all stored intent patterns
      */
     @Synchronized fun clearPatterns(context: Context) {
+        PersonalClassifier.reset()
         try {
             val file = getFile(context)
             android.util.AtomicFile(file).delete()

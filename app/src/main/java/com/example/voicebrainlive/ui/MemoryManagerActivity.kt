@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.voicebrainlive.R
 import com.example.voicebrainlive.databinding.ActivityMemoryManagerBinding
 import com.example.voicebrainlive.learning.IntentPatternLearner
+import com.example.voicebrainlive.learning.PersonalClassifier
 import com.example.voicebrainlive.memory.NoteRepository
 import com.example.voicebrainlive.memory.PersistentFactsStorage
 import com.example.voicebrainlive.memory.PortableMemoryBackup
@@ -86,6 +87,7 @@ class MemoryManagerActivity : AppCompatActivity() {
             finish()
         }
         setupBackupMenu()
+        binding.trainPersonalModel.setOnClickListener { showTraining() }
 
         adapter = MemoryAdapter(
             onEditClick = { item -> showEditMemoryDialog(item) },
@@ -101,6 +103,69 @@ class MemoryManagerActivity : AppCompatActivity() {
         setupAddButton()
 
         loadAllMemories()
+    }
+
+    private fun showTraining() {
+        if (!IntentPatternLearner.enabled(this)) {
+            Toast.makeText(this, "Settings မှာ အမိန့်စကား သင်ယူမှုကို ဖွင့်ပေးပါ", Toast.LENGTH_LONG).show()
+            return
+        }
+        val input = EditText(this).apply {
+            hint = "ဥပမာ • အားလက်ကျန် ဘယ်လောက်ရှိလဲ"
+            setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(60))
+        }
+        val labels = PersonalClassifier.Label.entries
+        val choice = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MemoryManagerActivity,
+                android.R.layout.simple_spinner_dropdown_item, labels.map { it.title })
+        }
+        val form = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, 0)
+            addView(TextView(context).apply {
+                text = "လုပ်ဆောင်ချက်ရွေးပြီး မေးနေကျ စကားတစ်ခု ရိုက်ပါ။ ဖုန်းထဲမှာ လေ့ကျင့်ပါမယ်။ အတည်ပြုထားတဲ့ နမူနာကို Gemini Live မှာလည်း သုံးနိုင်ပါတယ်။"
+            })
+            addView(choice)
+            addView(input)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("ကိုယ်ပိုင် AI").setView(form)
+            .setPositiveButton("သင်ပေးမယ်", null)
+            .setNeutralButton("ပြန်လေ့ကျင့်မယ်") { _, _ -> trainModel(null) }
+            .setNegativeButton("ပယ်ဖျက်", null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val phrase = input.text.toString().trim()
+            if (!PersonalClassifier.valid(phrase)) {
+                input.error = "နံပါတ်နဲ့ ကိုယ်ရေးအချက်အလက်မပါတဲ့ မေးခွန်းတို ရေးပေးပါ"
+                return@setOnClickListener
+            }
+            val sample = PersonalClassifier.Sample(phrase, labels[choice.selectedItemPosition])
+            dialog.dismiss()
+            AlertDialog.Builder(this).setTitle(sample.label.title)
+                .setMessage("“$phrase” အတွက် အရင်အဓိပ္ပာယ်ရှိရင် အစားထိုးပါမယ်။")
+                .setPositiveButton("အတည်ပြု") { _, _ -> trainModel(sample) }
+                .setNegativeButton("ပယ်ဖျက်", null).show()
+        }
+    }
+
+    private fun trainModel(sample: PersonalClassifier.Sample?) {
+        binding.trainPersonalModel.isEnabled = false
+        lifecycleScope.launch {
+            val model = withContext(Dispatchers.Default) {
+                if (sample != null) IntentPatternLearner.recordPattern(applicationContext,
+                    sample.text, sample.label.tool, confirmedByUser = true)
+                PersonalClassifier.train(applicationContext, force = true)
+            }
+            binding.trainPersonalModel.isEnabled = true
+            val report = when {
+                sample != null && model?.examples?.contains(sample) != true -> "နမူနာ မသိမ်းနိုင်ပါ"
+                model == null -> "သင်ပေးဖို့ နမူနာတစ်ခု အရင်ထည့်ပါ"
+                else -> "ကိုယ်ပိုင်နမူနာ ${model.examples.size} ခုနဲ့ လေ့ကျင့်ပြီးပါပြီ"
+            }
+            Toast.makeText(this@MemoryManagerActivity, report, Toast.LENGTH_LONG).show()
+            loadAllMemories()
+        }
     }
 
     private fun setupBackupMenu() {

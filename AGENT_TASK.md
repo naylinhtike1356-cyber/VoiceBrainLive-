@@ -1,5 +1,11 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## VoiceBrainLive 1.8.1 • On-device classification
+
+- Codex `[x] DONE` Personal read-only classifier, training UI and tests. Verified `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (1,274 passed, none skipped), `:app:assembleRelease` and release assets.
+- SM-S928N upgraded in place to 1.8.1 (33). Installed APK matches signed release SHA-256 `18138a2934edabc1bea476193b031671bceec9384f0e0fed35e6776c74443e2a`.
+- Local, main and both public channels started on 1.8.0 (32). The attached SM-S928N has 1.7.6 (31).
+
 ## VoiceBrainLive 1.8.0 • Personal assistant upgrade
 
 - **Assigned To** Codex with design, scheduling and communications agents
