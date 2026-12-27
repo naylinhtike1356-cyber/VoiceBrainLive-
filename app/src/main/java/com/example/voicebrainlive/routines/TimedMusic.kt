@@ -1,0 +1,116 @@
+package com.example.voicebrainlive.routines
+
+import android.content.Context
+import android.content.Intent
+import java.util.Locale
+import java.text.DateFormat
+import java.util.Date
+
+/** Only an explicit, complete music request may become a schedule. No arbitrary tool strings. */
+internal object TimedMusic {
+    const val TYPE = "timed_local_music"
+    const val DEFAULT = "Night Glass"
+    const val TEST = "silent_check"
+    data class Plan(val time: RoutineTime?, val minutes: Int, val once: Boolean = true)
+    fun preferences(c: Context) = c.getSharedPreferences("local_music_defaults", Context.MODE_PRIVATE)
+    fun duration(c: Context) = preferences(c).getInt("minutes", 15).coerceIn(1,180)
+    fun source(c: Context) = preferences(c).getString("uri", "").orEmpty()
+    fun title(c: Context) = preferences(c).getString("title", DEFAULT).orEmpty().ifBlank { DEFAULT }
+    fun remember(c: Context, item: RoutineStorage.RoutineItem) {
+        preferences(c).edit().putString("uri", item.audioUri).putString("title", item.musicQuery)
+            .putInt("minutes", item.sleepTimerMinutes).apply()
+    }
+
+    private val rejected = Regex("""[?？"“”\n\r;]|မဖွင့်|မပိတ်|မလုပ်|မရပ်|လား|မနက်ဖြန်|\b(?:never|not|tomorrow|don't)\b""")
+    private val numbers = mapOf("တစ်ရာ" to "100", "ခြောက်ဆယ်" to "60", "လေးဆယ့်ငါး" to "45",
+        "သုံးဆယ်" to "30", "နှစ်ဆယ်" to "20", "ဆယ့်ငါး" to "15", "ဆယ့်တစ်" to "11", "ဆယ့်နှစ်" to "12", "ဆယ်" to "10", "တစ်" to "1",
+        "နှစ်" to "2", "သုံး" to "3", "လေး" to "4", "ငါး" to "5", "ခြောက်" to "6",
+        "ခုနစ်" to "7", "ရှစ်" to "8", "ကိုး" to "9")
+    private val play = Regex("""(?:အိပ်ရာဝင်)?သီချင်း(?:လေး)?(?:ကို)?ဖွင့်(?:ပေး)?(?:ပြီး(?:တော့)?|ပီး(?:တော့)?)?([0-9]{1,3})(မိနစ်|နာရီ)(?:လောက်)?(?:ကြာရင်|ပြည့်ရင်|အကြာမှာ|နေရင်|ကြာပြီးရင်|ကြာပီးရင်|ကြာမှ|ပြီးရင်|ပီးရင်)?(?:သီချင်း)?(?:ပြန်)?(?:ပိတ်|ရပ်)(?:ထား)?""")
+    private val durationFirst = Regex("""သီချင်း(?:ကို)?([0-9]{1,3})(မိနစ်|နာရီ)(?:လောက်)?(?:ကြာ)?ဖွင့်(?:ပေး)?(?:(?:ပြီး|ပီး)(?:ရင်)?(?:ပြန်)?(?:ပိတ်|ရပ်))?""")
+    private val english = Regex("""(?:(.{1,60}?)\s+)?play (?:my |local )?music for ([0-9]{1,3}) (mins?|minutes?|hours?)(?: (?:and |then )?(?:stop|pause))?""")
+    private val repeats = Regex("""နေ့တိုင်း|နေ့စဉ်|တိုင်း|ရုံးဖွင့်ရက်|အလုပ်ရက်|စနေတနင်္ဂနွေ|တနင်္|အင်္ဂါ|ဗုဒ္ဓဟူး|ကြာသပတေး|သောကြာ|စနေ|daily|every|weekday|weekend|mon|tue|wed|thu|fri|sat|sun""")
+    fun parse(raw: String, usual: Int = 15): Plan? {
+        if (raw.length !in 1..200) return null
+        var s = RoutineStorage.normalizeTrigger(raw).replace("သိချင်း","သီချင်း").replace("သီးချင်း","သီချင်း")
+            .replace("မီနစ်","မိနစ်").map { if (it in '၀'..'၉') '0' + (it - '၀') else it }.joinToString("")
+        if (rejected.containsMatchIn(s)) return null
+        if (s in setOf("play my usual music", "ပုံမှန်သီချင်းဖွင့်ပေး", "အရင်လိုသီချင်းဖွင့်ပေး")) return Plan(null, usual)
+        val en = english.matchEntire(s)
+        val prefix: String
+        val minutes: Int
+        if (en != null) {
+            prefix = en.groupValues[1]
+            minutes = en.groupValues[2].toInt() * if (en.groupValues[3].startsWith("hour")) 60 else 1
+        } else {
+            val pos = s.indexOf("သီချင်း")
+            if (pos < 0) return null
+            s = s.removeSuffix("နော်").trim().replace(Regex("""(?:ပေးပါ|ပေး|လိုက်ပါ|ပါ)$"""), "").trim()
+            for ((word, digit) in numbers) s = s.replace(Regex("$word(?= *(?:မိနစ်|နာရီ))"), digit)
+            prefix = s.substringBefore("သီချင်း").trim().removeSuffix("အိပ်ရာဝင်").trim()
+            val body = s.substring(s.indexOf("သီချင်း")).replace(" ", "").replace("၊","")
+            val m = play.matchEntire(body) ?: durationFirst.matchEntire(body)
+            if (m != null) minutes = m.groupValues[1].toInt() * if (m.groupValues[2] == "နာရီ") 60 else 1
+            else {
+                val until = Regex("""သီချင်း(?:ကို)?ဖွင့်(?:ပြီး|ပီး)(.+?)(?:မှာ)?(?:ပြန်)?ပိတ်""").matchEntire(body) ?: return null
+                val start = RoutineTime.parse(prefix) ?: return null
+                val end = RoutineTime.parse(until.groupValues[1]) ?: return null
+                minutes = ((end.hour - start.hour) * 60 + end.minute - start.minute + 1440) % 1440
+            }
+        }
+        if (minutes !in 1..180) return null
+        if (prefix in setOf("", "အခု", "ယခု", "now")) return Plan(null, minutes)
+        if (!prefix.contains(':') && !prefix.contains("နာရီ") && !prefix.endsWith("am") && !prefix.endsWith("pm")) return null
+        val time = RoutineTime.parse(prefix) ?: return null
+        return Plan(time, minutes, !repeats.containsMatchIn(prefix))
+    }
+
+    fun item(c: Context, plan: Plan): RoutineStorage.RoutineItem {
+        val t = plan.time ?: RoutineTime(0,0,RoutineTime.DAILY)
+        return RoutineStorage.RoutineItem(0, TYPE, t.hour, t.minute, name = "သီချင်းအချိန်ဇယား",
+            musicQuery = title(c), useLiveAgent = false, audioUri = source(c), repeatDays = t.days,
+            sleepTimerMinutes = plan.minutes, onceAt = if (plan.once && plan.time != null)
+                RoutineScheduler.nextTriggerTime(t.hour, t.minute, t.days, 0) else 0)
+    }
+
+    @Synchronized fun save(c: Context, item: RoutineStorage.RoutineItem): String {
+        if (item.triggerPhrase.isNotBlank() && RoutineStorage.getAll(c).any { it.id != item.id &&
+                RoutineStorage.normalizeTrigger(it.triggerPhrase) == RoutineStorage.normalizeTrigger(item.triggerPhrase) })
+            return "BLOCKED: ဒီစကားကို အခြားအစီအစဉ်မှာ သုံးထားပါတယ်။"
+        val previous = RoutineStorage.getAll(c).find { (item.id <= 0 || it.id == item.id) && it.enabled && it.copy(id = item.id) == item }
+        val stored = previous ?: RoutineStorage.storePlayer(c, item) ?: return "FAILED: အချိန်ဇယား မသိမ်းနိုင်ပါ။"
+        RoutineScheduler.schedule(c, stored)
+        val state = RoutineScheduler.currentSchedule(c, stored.id)
+        if (state == null || state.timing == RoutineScheduler.Timing.UNSCHEDULED) return "FAILED: နှိုးစက် မသတ်မှတ်နိုင်ပါ။"
+        val note = if (state.timing == RoutineScheduler.Timing.EXACT) "" else
+            "\nအချိန်နောက်ကျနိုင်ပါတယ်။ Alarms & reminders ခွင့်ပြုပါ။"
+        val days = if (stored.onceAt > 0) "တစ်ကြိမ်" else RoutineTime.label(stored.repeatDays)
+        return "$days • ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(state.at))}\n${stored.musicQuery} • ${stored.sleepTimerMinutes} မိနစ်ဖွင့်ပြီး ပိတ်ပါမယ်။$note"
+    }
+
+    fun handle(c: Context, text: String): String? {
+        val clean = RoutineStorage.normalizeTrigger(text)
+        if (clean in setOf("stop my music", "stop local music", "သီချင်းပိတ်ပေး", "သီချင်းရပ်တော့", "သီချင်းပိတ်", "သီချင်းပိတ်ပေးပါ")) {
+            if (c.stopService(Intent(c, TimedPlayerService::class.java))) return "သီချင်းရပ်လိုက်ပါပြီ။"
+            return null
+        }
+        if (!clean.contains("သီချင်း") && !clean.contains("သိချင်း") && !clean.contains("သီးချင်း") && "music" !in clean) return null
+        val plan = parse(text, duration(c)) ?: return null
+        val item = item(c, plan)
+        return if (plan.time == null) playNow(c, item) else save(c, item)
+    }
+
+    fun playNow(c: Context, item: RoutineStorage.RoutineItem): String =
+        if (start(c, item, 0L)) "▶ ${item.musicQuery} • ${item.sleepTimerMinutes} မိနစ် ဖွင့်ရန် တောင်းဆိုထားပါတယ်။"
+        else "BLOCKED: သီချင်းဖွင့်ရန် Automation ကို ဖွင့်ပါ။"
+
+    fun start(c: Context, item: RoutineStorage.RoutineItem, at: Long): Boolean {
+        if (item.sleepTimerMinutes !in 1..180 || item.type != TYPE) return false
+        return runCatching {
+            c.startForegroundService(Intent(c, TimedPlayerService::class.java)
+                .putExtra("id", item.id).putExtra("uri", item.audioUri).putExtra("title", item.musicQuery)
+                .putExtra("at", at).putExtra("minutes", item.sleepTimerMinutes)
+                .putExtra("check", item.message == TEST)) != null
+        }.getOrDefault(false)
+    }
+}

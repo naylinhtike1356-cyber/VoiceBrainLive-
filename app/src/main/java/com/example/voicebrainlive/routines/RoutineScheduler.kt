@@ -42,7 +42,12 @@ object RoutineScheduler {
         // Replacing a schedule must retire its old pre-reminder, including when it was removed.
         cancel(context, item.id)
         // A backwards clock change can make an already executed occurrence look upcoming again.
-        var triggerTime = nextTriggerTime(item.hour, item.minute, item.repeatDays, item.dayOfWeek)
+        var triggerTime = item.onceAt.takeIf { it > 0 } ?: nextTriggerTime(item.hour, item.minute, item.repeatDays, item.dayOfWeek)
+        if (item.onceAt > 0 && (triggerTime <= System.currentTimeMillis() ||
+                AutomationExecutionLedger.wasClaimed(context, item.id, item.type, false, triggerTime))) {
+            RoutineStorage.setEnabled(context, item.id, false)
+            return
+        }
         while (AutomationExecutionLedger.wasClaimed(context, item.id, item.type, false, triggerTime)) {
             triggerTime = nextOccurrence(item.hour, item.minute, item.repeatDays, item.dayOfWeek, triggerTime)
         }

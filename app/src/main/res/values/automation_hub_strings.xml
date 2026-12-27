@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hub_title">Samsung Modes &amp; Routines</string>
+    <string name="hub_title">အော်တိုမေးရှင်း</string>
     <string name="hub_entry_title">အော်တိုမေးရှင်းနှင့် အချိန်ကိုက်အလုပ်များ (Automation &amp; Tasks Hub)</string>
     <string name="hub_entry_subtitle">မုဒ်များ၊ နေ့စဉ်ရူတင်းများ၊ အသံမက်ခရိုများနှင့် အေဂျင့်အလုပ်များ</string>
     <string name="hub_modes_tab">မုဒ်များ</string>
@@ -8,7 +8,7 @@
     <string name="hub_agent_tasks_tab">အေဂျင့် အလုပ်များ</string>
     <string name="hub_scheduled_tab">အေဂျင့် အလုပ်များ</string>
     <string name="hub_macros_tab">အသံ မက်ခရိုများ</string>
-    <string name="hub_modes_heading">ဘဝနေထိုင်မှု မုဒ်များ (Samsung Modes)</string>
+    <string name="hub_modes_heading">အချိန်နဲ့ လုပ်ဆောင်ချက် ရွေးပါ</string>
     <string name="hub_routines_heading">အလိုအလျောက် ရူတင်းနှင့် မက်ခရိုများ (Routines &amp; Macros)</string>
     <string name="hub_agent_tasks_heading">အချိန်ကိုက် အေဂျင့် အလုပ်များ (Agent Tasks &amp; Notion)</string>
     <string name="hub_scheduled_heading">အချိန်ကိုက် အေဂျင့် အလုပ်များ (Agent Tasks &amp; Notion)</string>
@@ -25,7 +25,7 @@
     <string name="hub_connected_tasks">ကျွန်ုပ်၏ အလုပ်များ</string>
     <string name="hub_schedule_description">App၊ သီချင်းနှင့် AI အလုပ် အချိန်သတ်မှတ်ရန်</string>
     <string name="hub_scheduled_legacy_label">အချိန်သတ်မှတ် အလုပ်များ</string>
-    <string name="hub_modes_explanation">သင့်နေ့စဉ်ဘဝနှင့်အညီ ဖုန်း၏ အသံ၊ သီချင်းနှင့် အလင်းအမှောင်တို့ကို တစ်ချက်နှိပ်ရုံဖြင့် ပြောင်းလဲနိုင်သည်။</string>
+    <string name="hub_modes_explanation">အခုစတင်နိုင်သလို နောက်မှဖွင့်ဖို့လည်း ကြိုတင်သတ်မှတ်နိုင်ပါတယ်။</string>
     <string name="hub_routines_explanation">If အခြေအနေ (အချိန်/အသံစကားစု) ပြည့်စုံလျှင် သတ်မှတ်ထားသော အလုပ်များကို အလိုအလျောက် ဆက်တိုက်လုပ်ဆောင်မည်။</string>
     <string name="hub_agent_tasks_explanation">နောက်ခံတွင် ကိုယ်တိုင်လည်ပတ်မည့် Agent Tasks များနှင့် Notion မှတ်တမ်းအလုပ်များကို စီမံနိုင်သည်။</string>
     <string name="hub_scheduled_explanation">နောက်ခံတွင် ကိုယ်တိုင်လည်ပတ်မည့် Agent Tasks များနှင့် Notion မှတ်တမ်းအလုပ်များကို စီမံနိုင်သည်။</string>

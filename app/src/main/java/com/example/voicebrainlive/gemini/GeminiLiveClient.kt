@@ -449,7 +449,7 @@ class GeminiLiveClient(
                 put("properties", JSONObject().apply {
                     put("command_type", JSONObject().apply {
                         put("type", "string")
-                        put("description", "For a saved routine, its spoken trigger, or an explicit Work or Bedtime mode request (e.g. အလုပ်ဝင်တော့မယ် or အိပ်တော့မယ်), use run_saved_routine once. For multiple immediate phone actions use run_compound_command once. Both use the user's actual speech transcript. Omit target and value and do not dispatch individual actions for the same request.")
+                        put("description", "For a saved routine, a personal trigger, timed local music (e.g. ည ၉ နာရီမှာ သီချင်းဖွင့်ပြီး ၁၅ မိနစ်ကြာရင် ပိတ်ပေးပါ or play my usual music), or explicit Work or Bedtime mode, use run_saved_routine once. For multiple immediate phone actions use run_compound_command once. Both use the user's actual speech transcript. Omit target and value and do not dispatch individual actions for the same request.")
                         put("enum", org.json.JSONArray().apply {
                             put("make_call")
                             put("call_contact")
@@ -873,6 +873,13 @@ class GeminiLiveClient(
         connectionEpoch.withCurrent(epoch) {
             val destination = webSocket ?: return@withCurrent
             val input = sleepVoiceInput?.takeIf { it.first === epoch }?.second
+            // Bind a timed request to the whole transcript before the model can split play and stop.
+            if (name == "execute_phone_command" && automationContext != null &&
+                args.optString("command_type") in setOf("play_music", "media_play", "start_bedtime_music",
+                    "set_timer", "set_music_sleep_timer", "add_scheduled_routine", "add_routine", "run_compound_command") &&
+                input?.hasMusicPlan() == true) {
+                args.put("command_type", "run_saved_routine")
+            }
             val automation = name == "execute_phone_command" &&
                 args.optString("command_type") in setOf("run_saved_routine", "run_compound_command")
             val automationInput = if (automation) input?.takeAutomationInput() else null

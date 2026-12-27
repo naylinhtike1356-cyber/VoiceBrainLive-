@@ -40,6 +40,21 @@ class RoutineReceiver : BroadcastReceiver() {
         val actionsSequence = routine?.actionsSequence ?: intent.getStringExtra("extra_automation_actions_sequence") ?: ""
         
         if (occurrence > 0 && !AutomationExecutionLedger.tryClaim(context, id, type, isPre, occurrence)) return
+        if (routine != null && type == TimedMusic.TYPE && !isPre) {
+            // The start alarm is the foreground-service exemption. Do not chain through another service.
+            val late = occurrence > 0 && System.currentTimeMillis() - occurrence >= routine.sleepTimerMinutes * 60_000L
+            if (late || !TimedMusic.start(context, routine, occurrence)) {
+                TimedMusic.preferences(context).edit().putString("last",
+                    if (late) "ဖွင့်ချိန် လွန်သွားပါတယ်" else "နောက်ခံဖွင့်ခွင့် မရပါ။ Alarms & reminders ကို စစ်ပါ").apply()
+                onStartBlocked(context, id, false)
+            }
+            if (routine.onceAt > 0) {
+                if (routine.message == TimedMusic.TEST) RoutineStorage.delete(context, id)
+                else RoutineStorage.setEnabled(context, id, false)
+                RoutineScheduler.cancel(context, id)
+            } else RoutineScheduler.schedule(context, routine)
+            return
+        }
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,

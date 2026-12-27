@@ -63,6 +63,7 @@ object PortableMemoryBackup {
 
         val routinesArr = JSONArray()
         RoutineStorage.getAll(appContext).forEach { r ->
+            if (r.type == com.example.voicebrainlive.routines.TimedMusic.TYPE && r.message == com.example.voicebrainlive.routines.TimedMusic.TEST) return@forEach
             routinesArr.put(JSONObject().apply {
                 put("id", r.id)
                 put("type", r.type)
@@ -80,6 +81,7 @@ object PortableMemoryBackup {
                 put("ringerMode", r.ringerMode)
                 put("volumePercent", r.volumePercent)
                 put("sleepTimerMinutes", r.sleepTimerMinutes)
+                put("onceAt", r.onceAt)
                 put("repeatDays", JSONArray(r.repeatDays))
                 put("actionsSequence", r.actionsSequence)
             })
@@ -182,10 +184,13 @@ object PortableMemoryBackup {
                     minute = obj.optInt("minute", 0),
                     message = obj.optString("message", ""),
                     dayOfWeek = obj.optInt("dayOfWeek", 0),
-                    musicQuery = obj.optString("musicQuery", ""),
+                    musicQuery = if (obj.optString("type") == com.example.voicebrainlive.routines.TimedMusic.TYPE)
+                        com.example.voicebrainlive.routines.TimedMusic.DEFAULT else obj.optString("musicQuery", ""),
                     reminderText = obj.optString("reminderText", ""),
                     reminderMinutesBefore = obj.optInt("reminderMinutesBefore", 0),
-                    enabled = obj.optBoolean("enabled", true),
+                    // File grants are local to the old installation. Review the track before arming.
+                    enabled = obj.optBoolean("enabled", true) && obj.optString("type") != com.example.voicebrainlive.routines.TimedMusic.TYPE,
+                    onceAt = obj.optLong("onceAt", 0L),
                     useLiveAgent = obj.optBoolean("useLiveAgent", true),
                     name = obj.optString("name", ""),
                     triggerPhrase = obj.optString("triggerPhrase", ""),

@@ -41,6 +41,7 @@ object SleepWakePhrases {
             return Triple("set_music_sleep_timer", null, n.toString())
         }
         s=s.removePrefix("ကျေးဇူးပြုပြီး").trim().trimEnd('။','.','!').trim()
+            .replace("သိချင်း", "သီချင်း")
         s=suffix.replace(s,"").replace(Regex("\\s+"),"")
             .map{if(it in '၀'..'၉')'0'+(it-'၀')else it}.joinToString("")
             .replace("၊","").replace("။","").removePrefix("ငါ").removePrefix("ကျွန်တော်").removePrefix("ကျွန်မ")
@@ -94,6 +95,7 @@ class SleepWakeTranscript {
     fun finish(){newTurn=true}
     fun firstToolPhrase(): String? =
         text.trim().takeIf { !newTurn && !overflow && !toolQueued && it.length in 2..60 }
+    fun hasMusicPlan() = !newTurn && !overflow && !toolQueued && TimedMusic.parse(text) != null
     fun takeAutomationInput(): String? {
         if (newTurn || overflow || toolQueued || text.isBlank()) return null
         toolQueued = true

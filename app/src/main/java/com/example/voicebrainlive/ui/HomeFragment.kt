@@ -252,21 +252,22 @@ class HomeFragment : Fragment() {
             // 2. Active Routines
             val routines = com.example.voicebrainlive.routines.RoutineStorage.getAll(context)
                 .filter { it.enabled }
-                .sortedBy { com.example.voicebrainlive.routines.RoutineScheduler.nextTriggerTime(it.hour, it.minute, it.repeatDays, it.dayOfWeek) }
+                .sortedBy { it.onceAt.takeIf { time -> time > 0 } ?: com.example.voicebrainlive.routines.RoutineScheduler.nextTriggerTime(it.hour, it.minute, it.repeatDays, it.dayOfWeek) }
             routines.take(3).forEach { rt ->
-                val nextTime = com.example.voicebrainlive.routines.RoutineScheduler.nextTriggerTime(rt.hour, rt.minute, rt.repeatDays, rt.dayOfWeek)
+                val nextTime = rt.onceAt.takeIf { it > 0L } ?: com.example.voicebrainlive.routines.RoutineScheduler.nextTriggerTime(rt.hour, rt.minute, rt.repeatDays, rt.dayOfWeek)
                 deadlines["rt_${rt.id}"] = nextTime
                 val diffMin = ((nextTime - System.currentTimeMillis()) / 60_000).coerceAtLeast(0)
                 val timeStr = if (diffMin < 60) "နောက် $diffMin မိနစ်တွင်" else java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault()).format(java.util.Date(nextTime))
                 val icon = when (rt.type) {
                     "weather" -> "🌤️"
-                    "music" -> "🎵"
+                    "music", com.example.voicebrainlive.routines.TimedMusic.TYPE -> "🎵"
                     "daily_log" -> "📊"
                     else -> "⚙️"
                 }
                 val title = when (rt.type) {
                     "weather" -> "ရာသီဥတု သတင်း ရူတင်း"
                     "music" -> if (rt.musicQuery.isNotBlank()) "သီချင်း: ${rt.musicQuery}" else "သီချင်း ရူတင်း"
+                    com.example.voicebrainlive.routines.TimedMusic.TYPE -> "${rt.musicQuery} • ${rt.sleepTimerMinutes} မိနစ်"
                     "daily_log" -> "လစာမှတ်တမ်း စစ်ဆေးမှု"
                     else -> rt.message.ifBlank { "ပုံမှန် ရူတင်း" }
                 }

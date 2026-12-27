@@ -44,7 +44,9 @@ object RoutineStorage {
         val volumePercent: Int = -1, // -1 = unchanged, 0..100
         val sleepTimerMinutes: Int = 0, // 0 = none, e.g. 15, 30, 45, 60
         val repeatDays: List<Int> = emptyList(), // e.g. [Calendar.MONDAY, Calendar.TUESDAY, ...]
-        val actionsSequence: String = "" // Custom command sequence if any
+        val actionsSequence: String = "", // Custom command sequence if any
+        val audioUri: String = "",
+        val onceAt: Long = 0L
     ) {
         fun timeLabel(): String = String.format("%02d:%02d", hour, minute)
         fun isWeekly(): Boolean = repeatDays.isNotEmpty() || dayOfWeek in 1..7
@@ -84,7 +86,9 @@ object RoutineStorage {
                     volumePercent = obj.optInt("volumePercent", -1),
                     sleepTimerMinutes = obj.optInt("sleepTimerMinutes", 0),
                     repeatDays = repeatDaysList,
-                    actionsSequence = obj.optString("actionsSequence", "")
+                    actionsSequence = obj.optString("actionsSequence", ""),
+                    audioUri = obj.optString("audioUri", ""),
+                    onceAt = obj.optLong("onceAt", 0L)
                 )
             }.toMutableList()
         } catch (e: Exception) {
@@ -115,19 +119,24 @@ object RoutineStorage {
                     put("volumePercent", r.volumePercent)
                     put("sleepTimerMinutes", r.sleepTimerMinutes)
                     put("actionsSequence", r.actionsSequence)
+                    if (r.audioUri.isNotEmpty()) put("audioUri", r.audioUri)
+                    if (r.onceAt > 0) put("onceAt", r.onceAt)
                     val daysArr = JSONArray()
                     r.repeatDays.forEach { daysArr.put(it) }
                     put("repeatDays", daysArr)
                 })
             }
-            val file = AtomicFile(getFile(context))
-            val output = file.startWrite()
+            val file = getFile(context).toPath()
+            val pending = file.resolveSibling("$FILE_NAME.pending")
             try {
-                output.write(arr.toString().toByteArray(Charsets.UTF_8))
-                file.finishWrite(output)
-            } catch (failure: Exception) {
-                file.failWrite(output)
-                throw failure
+                pending.toFile().outputStream().use {
+                    it.write(arr.toString().toByteArray(Charsets.UTF_8))
+                    it.fd.sync()
+                }
+                java.nio.file.Files.move(pending, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                java.nio.file.Files.deleteIfExists(pending)
             }
         } catch (e: Exception) {
             Log.e("RoutineStorage", "save", e)
@@ -197,6 +206,19 @@ object RoutineStorage {
     }
 
     fun getAll(context: Context): List<RoutineItem> = load(context)
+
+    @Synchronized
+    internal fun storePlayer(context: Context, item: RoutineItem): RoutineItem? {
+        val items = load(context)
+        if (item.type != TimedMusic.TYPE || item.sleepTimerMinutes !in 1..180) return null
+        val index = items.indexOfFirst { it.id == item.id }
+        if (item.id > 0 && (index < 0 || items[index].type != TimedMusic.TYPE)) return null
+        if (index < 0 && items.size >= MAX_ROUTINES) return null
+        val saved = if (index < 0) item.copy(id = nextId(context, items)) else item
+        if (index < 0) items.add(saved) else items[index] = saved
+        save(context, items)
+        return saved.takeIf { getById(context, it.id) == it }
+    }
 
     fun findVoiceRoutine(context: Context, input: String): RoutineItem? =
         matchingVoiceRoutines(context, input).singleOrNull()

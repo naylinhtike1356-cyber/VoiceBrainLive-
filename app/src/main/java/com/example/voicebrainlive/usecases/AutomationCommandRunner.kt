@@ -22,6 +22,7 @@ import com.example.voicebrainlive.weather.WeatherNarrative
 class AutomationCommandRunner(private val context: Context) {
 
     suspend fun runVoiceRoutine(input: String): String? {
+        com.example.voicebrainlive.routines.TimedMusic.handle(context, input)?.let { return it }
         val matches = RoutineStorage.matchingVoiceRoutines(context, input)
         if (matches.size > 1) {
             return "BLOCKED: ဒီစကားစုနဲ့ Routine တစ်ခုထက်ပို ကိုက်ညီနေပါတယ်။ Routine အမည်ကို ပြောပါ။"
@@ -48,7 +49,9 @@ class AutomationCommandRunner(private val context: Context) {
     private val executor by lazy { PhoneCommandExecutor(context) }
     private val verification by lazy { MacroDeviceVerification(context) }
 
-    suspend fun run(item: RoutineStorage.RoutineItem): String = run(
+    suspend fun run(item: RoutineStorage.RoutineItem): String = if (item.type == com.example.voicebrainlive.routines.TimedMusic.TYPE) {
+        com.example.voicebrainlive.routines.TimedMusic.playNow(context, item)
+    } else run(
         type = item.type, message = item.message, musicQuery = item.musicQuery,
         ringerMode = item.ringerMode, volumePercent = item.volumePercent,
         sleepTimerMinutes = item.sleepTimerMinutes, actionsSequence = item.actionsSequence

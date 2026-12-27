@@ -1,5 +1,11 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## VoiceBrainLive 1.9.0 • Timed local playback and routines
+
+- Codex `[x] DONE` Verified local/main 305eda8 and both 1.8.2 (34) feeds before starting. Added local playback, schedule controls, personal cues and Burmese commands.
+- Passed `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (1,282 tests, none skipped) and `:app:assembleRelease`. Original signer and installed APK matched. SHA-256 `c8c604016869ec3afc9f3d789e72d8af791f0c9577af091b26999450a8ace471`.
+- Tested on SM-S928N with the included file at zero player gain. Foreground countdown finished. After returning to the Android launcher, the playback service appeared at +25s and stopped at +37s. No system volume change. External audio providers and live speech were not exercised.
+
 ## VoiceBrainLive 1.8.2 • Personal commands
 
 - Codex `[x] DONE` Verified `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (1,277 passed, none skipped), `:app:assembleRelease` and signed release assets.

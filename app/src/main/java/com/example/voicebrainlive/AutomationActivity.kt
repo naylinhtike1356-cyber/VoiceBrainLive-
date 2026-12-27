@@ -26,6 +26,8 @@ import com.example.voicebrainlive.databinding.ActivityAutomationBinding
 import com.example.voicebrainlive.databinding.ActivityMacrosBinding
 import com.example.voicebrainlive.routines.RoutineStorage
 import com.example.voicebrainlive.routines.RoutineScheduler
+import com.example.voicebrainlive.routines.TimedMusic
+import com.example.voicebrainlive.routines.MusicPanel
 import com.example.voicebrainlive.usecases.AutomationCommandRunner
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -44,6 +46,7 @@ class AutomationActivity : AppCompatActivity() {
     private var macros: MacrosPanel? = null
     private var selectedTab = 0
     private var resumed = false
+    private val musicPanel = MusicPanel(this) { if (selectedTab == 1) loadAgentTasks() }
 
     sealed class AgentItem {
         data class Routine(val item: RoutineStorage.RoutineItem) : AgentItem()
@@ -62,6 +65,7 @@ class AutomationActivity : AppCompatActivity() {
         }
 
         binding.btnBack.setOnClickListener { finish() }
+        musicPanel.bind(binding)
         binding.btnAddAutomation.setOnClickListener { showCreateDialog() }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
@@ -106,6 +110,11 @@ class AutomationActivity : AppCompatActivity() {
                 }
             },
             onToggle = { item, checked ->
+                if (item.type == TimedMusic.TYPE && checked && item.onceAt in 1L..System.currentTimeMillis()) {
+                    musicPanel.edit(item)
+                    loadAgentTasks()
+                    return@AgentTaskAdapter
+                }
                 RoutineStorage.setEnabled(this, item.id, checked)
                 RoutineStorage.getById(this, item.id)?.let { RoutineScheduler.schedule(this, it) }
                 loadAgentTasks()
@@ -232,12 +241,14 @@ class AutomationActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        musicPanel.refresh()
         refreshSelectedPanel()
         if (binding.macrosPanel.visibility == View.VISIBLE) macros?.loadMacros()
     }
 
     override fun onPause() {
         resumed = false
+        musicPanel.pause()
         scheduled.pause()
         macros?.pause()
         super.onPause()
@@ -281,6 +292,7 @@ class AutomationActivity : AppCompatActivity() {
             else -> R.string.hub_agent_tasks_explanation
         })
         binding.tvTabExplanation.visibility = View.VISIBLE
+        if (position == 0 && resumed) musicPanel.refresh()
         if (resumed) refreshSelectedPanel()
     }
 
@@ -326,7 +338,8 @@ class AutomationActivity : AppCompatActivity() {
             }
         }.thenBy {
             when (it) {
-                is AgentItem.Routine -> RoutineScheduler.nextTriggerTime(it.item.hour, it.item.minute, it.item.repeatDays, it.item.dayOfWeek)
+                is AgentItem.Routine -> it.item.onceAt.takeIf { time -> time > 0 } ?:
+                    RoutineScheduler.nextTriggerTime(it.item.hour, it.item.minute, it.item.repeatDays, it.item.dayOfWeek)
                 is AgentItem.Reminder -> it.item.triggerTime
             }
         })
@@ -385,6 +398,7 @@ class AutomationActivity : AppCompatActivity() {
     }
 
     private fun showEditDialog(item: RoutineStorage.RoutineItem) {
+        if (item.type == TimedMusic.TYPE) { musicPanel.edit(item); return }
         showCreateDialogInternal(item, isEdit = true)
     }
 
@@ -763,8 +777,13 @@ class AutomationActivity : AppCompatActivity() {
                     // Schedule Time & Days
                     val timeStr = String.format("%02d:%02d", r.hour, r.minute)
                     val days = com.example.voicebrainlive.routines.RoutineTime
-                    val daysStr = days.label(days.repeatDays(r.repeatDays, r.dayOfWeek))
+                    val daysStr = if (r.onceAt > 0) "တစ်ကြိမ်" else days.label(days.repeatDays(r.repeatDays, r.dayOfWeek))
                     holder.tvTime.text = "$daysStr $timeStr"
+                    if (r.type == TimedMusic.TYPE) {
+                        holder.tvIcon.text = "♫"
+                        val end = r.hour * 60 + r.minute + r.sleepTimerMinutes
+                        holder.tvTime.append("  →  %02d:%02d".format(end / 60 % 24, end % 60))
+                    }
                     if (r.enabled) {
                         val schedule = RoutineScheduler.currentSchedule(ctx, r.id)
                         val timing = when (schedule?.timing) {

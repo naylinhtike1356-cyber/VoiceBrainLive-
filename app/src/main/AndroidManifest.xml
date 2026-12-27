@@ -366,6 +366,8 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <!-- Routines Engine: scheduled daily tasks (weather, reminder) -->
+        <service android:name=".routines.TimedPlayerService"
+            android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <receiver
             android:name=".routines.RoutineReceiver"
             android:exported="false">
