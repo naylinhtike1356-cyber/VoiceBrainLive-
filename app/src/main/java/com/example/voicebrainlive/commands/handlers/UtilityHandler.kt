@@ -1121,6 +1121,9 @@ class UtilityHandler(
 
 
     private fun getBluetoothStatus(): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) return "Bluetooth အခြေအနေစစ်ဖို့ Nearby devices ခွင့်ပြုချက် လိုပါတယ်။"
 
         val adapter = try { BluetoothAdapter.getDefaultAdapter() } catch (e: Exception) { null }
 

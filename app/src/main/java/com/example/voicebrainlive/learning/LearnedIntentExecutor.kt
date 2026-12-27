@@ -33,8 +33,12 @@ object LearnedIntentExecutor {
         val analysis = SmartContinuationEngine.analyze(context, phrase)
         if (analysis == null || !analysis.shouldAutoExecute || analysis.source != SmartContinuationEngine.ContinuationSource.INTENT_PATTERN) {
             if (!PersonalClassifier.valid(phrase)) return@withContext null
-            val prediction = PersonalClassifier.train(context)?.predict(phrase) ?: return@withContext null
+            val prediction = PersonalClassifier.train(context)?.recognize(phrase) ?: return@withContext null
             if (!IntentPatternLearner.enabled(context)) return@withContext null
+            if (prediction.exactOnly) {
+                val hint = "“${prediction.title}” လို့ နားလည်ပါတယ်။ မလုပ်ရသေးပါ။ သင်ထားတဲ့ စကားအတိအကျ ပြန်သုံးပေးပါ။"
+                return@withContext FastPathResult(hint, hint, prediction.tool)
+            }
             val answer = executor.executeAsync(prediction.tool, null, prediction.mode)
             // Never teach the model from its own guesses.
             return@withContext FastPathResult(answer, answer, prediction.tool)

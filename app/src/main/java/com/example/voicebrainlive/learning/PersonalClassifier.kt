@@ -7,19 +7,44 @@ import kotlin.math.sqrt
 
 /** A small multinomial logistic regression. Only examples persist, never a stale copy of weights. */
 internal object PersonalClassifier {
-    enum class Label(val tool: String, val mode: String?, val title: String) {
+    enum class Label(val tool: String, val mode: String?, val title: String, val exactOnly: Boolean = false) {
         TIME("get_current_time", "time", "အချိန်"),
         DATE("get_current_date", "date", "ရက်စွဲ"),
-        BATTERY("get_battery_status", null, "ဘက်ထရီ")
+        BATTERY("get_battery_status", null, "ဘက်ထရီ"),
+        WIFI("get_wifi_status", null, "Wi-Fi အခြေအနေ"),
+        BLUETOOTH("get_bluetooth_status", null, "Bluetooth အခြေအနေ"),
+        LIGHT_ON("turn_on_flashlight", null, "ဓာတ်မီးဖွင့်", true),
+        LIGHT_OFF("turn_off_flashlight", null, "ဓာတ်မီးပိတ်", true),
+        LOUDER("volume_up", null, "အသံတိုးမြှင့်", true),
+        QUIETER("volume_down", null, "အသံလျှော့", true),
+        APP("open_app", null, "App ဖွင့်", true),
+        PAUSE("pause_music", null, "သီချင်းခဏရပ်", true),
+        RESUME("resume_music", null, "သီချင်းဆက်ဖွင့်", true),
+        NEXT("next_track", null, "နောက်သီချင်း", true),
+        PREVIOUS("previous_track", null, "အရင်သီချင်း", true)
     }
-    data class Sample(val text: String, val label: Label)
-    private val seeds = listOf(
-        "what time is it|time now|ဘယ်နှနာရီရှိပြီလဲ|အချိန်ပြောပြပါ",
-        "what date is it|today date|ဒီနေ့ဘယ်နေ့လဲ|ရက်စွဲပြောပြပါ",
-        "battery level|remaining battery|ဘက်ထရီဘယ်လောက်ကျန်လဲ|ဘတ်ထရီလက်ကျန်"
-    ).flatMapIndexed { i, group -> group.split('|').map { Sample(it, Label.entries[i]) } }
+    data class Sample(val text: String, val label: Label, val target: String = "")
+    private val seeds = mapOf(
+        Label.TIME to "what time is it|time now|ဘယ်နှနာရီရှိပြီလဲ|အချိန်ပြောပြပါ",
+        Label.DATE to "what date is it|today date|ဒီနေ့ဘယ်နေ့လဲ|ရက်စွဲပြောပြပါ",
+        Label.BATTERY to "battery level|remaining battery|ဘက်ထရီဘယ်လောက်ကျန်လဲ|ဘတ်ထရီလက်ကျန်",
+        Label.WIFI to "wifi status|wifi connected|ဝိုင်ဖိုင်အခြေအနေ|ဝိုင်ဖိုင်ရလား",
+        Label.BLUETOOTH to "bluetooth status|bluetooth enabled|ဘလူးတုသ်အခြေအနေ"
+    ).flatMap { (label, group) -> group.split('|').map { Sample(it, label) } }
     private val excluded = Regex("""[\d၀-၉:/@]|ဖုန်း|ပို့|ခေါ်|မပြော|မေးလ်|ဖွင့်|ပိတ်|သတိပေး|နှိုး|(?:alarm|timer|remind|message|dial|text |phone|stop|cancel|never|don't|do not|schedule|open |turn |delete|email)""", RegexOption.IGNORE_CASE)
-    fun valid(text: String) = IntentPatternLearner.safeExample(text) && !excluded.containsMatchIn(text)
+    fun valid(text: String, label: Label? = null): Boolean {
+        if (!IntentPatternLearner.safeExample(text) || text.none { it.isLetter() }) return false
+        val checked = if (label?.exactOnly == true)
+            text.replace("ဖွင့်", "").replace("ပိတ်", "").replace(Regex("(?i)^(open|turn) "), "")
+        else text
+        return !excluded.containsMatchIn(checked) && !text.contains("မပိတ်")
+    }
+
+    fun labelFor(tool: String) = when (tool) {
+        "get_time" -> Label.TIME
+        "get_date" -> Label.DATE
+        else -> Label.entries.find { it.tool == tool }
+    }
 
     private fun features(text: String): Set<String> {
         val clean = text.lowercase(Locale.ROOT).filter { it.isLetter() || it.category in marks }
@@ -45,7 +70,7 @@ internal object PersonalClassifier {
         init {
             val rows = (seeds.map { features(it.text) to it.label } + personal).filter { it.first.isNotEmpty() }
             // Stochastic gradient descent on cross-entropy with unit-length character n-grams.
-            repeat(18) { epoch ->
+            repeat(28) { epoch ->
                 for ((x, y) in rows) {
                     val p = probabilities(x)
                     val step = 0.85 / (1 + epoch * 0.05) / sqrt(x.size.toDouble())
@@ -57,7 +82,10 @@ internal object PersonalClassifier {
             }
         }
 
-        fun predict(text: String): Label? {
+        fun predict(text: String): Label? = recognize(text)?.takeUnless { it.exactOnly }
+
+        /** The preview can explain a likely control, but only exact, reviewed shortcuts may run it. */
+        fun recognize(text: String): Label? {
             if (!valid(text) || personal.isEmpty()) return null
             val x = features(text)
             if (x.size < 5) return null
@@ -80,14 +108,13 @@ internal object PersonalClassifier {
     fun train(context: Context, force: Boolean = false): Model? = synchronized(IntentPatternLearner) {
         if (!IntentPatternLearner.enabled(context)) return null
         val samples = IntentPatternLearner.getAllPatterns(context).mapNotNull {
-            if ((!it.confirmed && it.hits < 3) || it.lastTarget.isNotBlank() || !valid(it.phrase)) return@mapNotNull null
-            val label = when (it.commandType) {
-                "get_time", "get_current_time" -> Label.TIME
-                "get_date", "get_current_date" -> Label.DATE
-                "get_battery_status" -> Label.BATTERY
-                else -> return@mapNotNull null
-            }
-            Sample(it.phrase, label)
+            val label = labelFor(it.commandType) ?: return@mapNotNull null
+            if (!it.confirmed && (it.hits < 3 || label.exactOnly)) return@mapNotNull null
+            if (label == Label.APP) {
+                if (!it.lastTarget.startsWith("package:")) return@mapNotNull null
+            } else if (it.lastTarget.isNotBlank()) return@mapNotNull null
+            if (!valid(it.phrase, label)) return@mapNotNull null
+            Sample(it.phrase, label, it.lastTarget)
         }.sortedBy { it.text }
         if (samples.isEmpty()) { reset(); return null }
         if (!force) cached?.takeIf { it.examples == samples }?.let { return it }

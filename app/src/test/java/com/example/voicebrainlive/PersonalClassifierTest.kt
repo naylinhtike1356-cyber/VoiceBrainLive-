@@ -54,4 +54,51 @@ class PersonalClassifierTest {
         assertEquals(Label.DATE, AI.train(app)?.predict("how much juice remain"))
         assertEquals(1, AI.train(app)?.examples?.size)
     }
+
+    @Test fun statusQuestionsLearnFromSuccessAndRejectUnknownState() {
+        repeat(4) {
+            Memory.observe(app, "blue radio check", "get_bluetooth_status", null, null, "Bluetooth အခြေအနေ မသိပါ။")
+            Memory.observe(app, "cobalt link check", "get_wifi_status", null, null, "WiFi ဖွင့်ပြီး ချိတ်ဆက်ပြီးပါပြီ။")
+        }
+        assertEquals(1, AI.train(app)!!.examples.size)
+        assertEquals(Label.WIFI, AI.train(app)?.predict("cobalt link checks"))
+        Memory.recordPattern(app, "blue radio check", "get_bluetooth_status", confirmedByUser = true)
+        assertEquals(Label.BLUETOOTH, AI.train(app)?.predict("blue radio checks"))
+        assertNull(AI.train(app)?.predict("cobalt link check and call"))
+    }
+
+    @Test fun controlsRequireExplicitTeachingAndExactRecall() {
+        val phrase = "glowing lantern"
+        for (label in Label.entries.filter { it.exactOnly }) {
+            assertTrue(label.tool, Memory.supportsShortcut(label.tool))
+            val target = if (label == Label.APP) "package:com.example.notes" else ""
+            Memory.recordPattern(app, phrase, label.tool, target)
+            assertNull(Memory.getIntentForPhrase(app, phrase))
+            Memory.recordPattern(app, phrase, label.tool, target, true)
+            assertEquals(label.tool, Memory.getIntentForPhrase(app, phrase, 80)?.commandType)
+            val model = AI.train(app)!!
+            assertEquals(label, model.recognize("glowing lanterns"))
+            assertNull(model.predict("glowing lanterns"))
+            assertNull(Memory.getIntentForPhrase(app, "glowing lanterns", 80))
+            assertEquals("", Memory.getPatternContextString(app))
+            Memory.clearPatterns(app)
+        }
+    }
+
+    @Test fun controlVariantsNeverDispatchAndPrivateCommandsCannotBeTaught() {
+        val label = Label.LIGHT_ON
+        assertTrue(AI.valid("အလင်းဖွင့်ပေး", label))
+        assertFalse(AI.valid("အလင်းမဖွင့်ပေး", label))
+        Memory.recordPattern(app, "glowing lantern", label.tool, confirmedByUser = true)
+        val response = kotlinx.coroutines.runBlocking {
+            com.example.voicebrainlive.learning.LearnedIntentExecutor.tryExecute(app, "glowing lanterns",
+                com.example.voicebrainlive.commands.PhoneCommandExecutor(app))
+        }
+        assertTrue(response!!.resultMessage.contains("မလုပ်ရသေးပါ"))
+        for (tool in listOf("make_call", "send_sms", "send_messenger", "delete_contact")) {
+            assertNull(AI.labelFor(tool))
+            assertFalse(Memory.supportsShortcut(tool))
+        }
+        assertEquals(1, Memory.getAllPatterns(app).single().hits)
+    }
 }

@@ -180,6 +180,15 @@ class AppHandler(
 
     // ===== APP CONTROL =====
     private fun openApp(target: String): String {
+        // A shortcut from the app picker must never fall back to a similarly named app.
+        if (target.startsWith("package:")) {
+            val pkg = target.removePrefix("package:")
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+                ?.takeIf { it.component?.packageName == pkg }
+                ?: return "App မတွေ့ပါ။ မှတ်ဉာဏ်ထဲမှာ ပြန်ရွေးပေးပါ။"
+            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return "Opened $pkg"
+        }
         if (target.isBlank()) {
             return "Please tell me which app to open"
         }

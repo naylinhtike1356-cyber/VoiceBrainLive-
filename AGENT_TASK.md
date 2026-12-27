@@ -1,5 +1,12 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## VoiceBrainLive 1.8.2 • Personal commands
+
+- Codex `[x] DONE` Verified `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (1,277 passed, none skipped), `:app:assembleRelease` and signed release assets.
+- On SM-S928N, confirmed the battery example worked before and after in-place upgrade, a Wi-Fi phrase variant returned Android's actual state, and the exact Calculator shortcut launched the selected package. Its near match stayed on Home and the preview did not launch an app.
+- Build 34 installed SHA-256 matched `f3137266f35d468a17494665b700aee47c336b7084f0caeeeb938a6cc07336b1`.
+- Local, main and both channels matched 1.8.1 (33), commit 99d5ad5. Same version on the SM-S928N.
+
 ## VoiceBrainLive 1.8.1 • On-device classification
 
 - Codex `[x] DONE` Personal read-only classifier, training UI and tests. Verified `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (1,274 passed, none skipped), `:app:assembleRelease` and release assets.

@@ -52,10 +52,14 @@ object IntentPatternLearner {
     }
 
     // A known phrase never grants permission for a sensitive operation, even for old records.
-    fun supportsShortcut(command: String): Boolean = command in setOf(
+    fun supportsShortcut(command: String): Boolean = (PersonalClassifier.labelFor(command) != null || command in setOf(
         "open_app", "play_music", "play_spotify", "get_weather", "weather", "run_macro",
         "get_current_time", "get_time", "get_current_date", "get_date", "get_battery_status"
-    ) && !com.example.voicebrainlive.commands.CommandSafetyPolicy.requiresAutomationConfirmation(command)
+    )) && !com.example.voicebrainlive.commands.CommandSafetyPolicy.requiresAutomationConfirmation(command)
+
+    private fun needsTeaching(command: String, target: String) =
+        PersonalClassifier.labelFor(command)?.exactOnly == true &&
+            (command != "open_app" || target.startsWith("package:"))
 
     /** Only learn single, successful user requests. Never synthesize a phrase from a tool target. */
     fun observe(context: Context, phrase: String?, command: String, target: String?, value: String?, result: String) {
@@ -64,12 +68,15 @@ object IntentPatternLearner {
                 value in setOf("time","date","time_only","date_only"))) return
         if (!supportsShortcut(command) || command == "run_macro") return
         val subject = target.orEmpty().trim()
+        if (needsTeaching(command, subject)) return
         if (privateOrMixed.containsMatchIn(phrase) || privateOrMixed.containsMatchIn(subject)) return
         val success = when (command) {
             "open_app" -> subject.isNotEmpty() && result.startsWith("Opened ")
             "get_time", "get_current_time", "get_date", "get_current_date" ->
                 result.startsWith("အခု အချိန်က") || result.startsWith("ဒီနေ့က")
             "get_battery_status" -> result.startsWith("ဘတ်တရီ ") && "ရာခိုင်နှုန်း" in result
+            "get_wifi_status" -> result.startsWith("WiFi ") && "မသိပါ" !in result
+            "get_bluetooth_status" -> result.startsWith("Bluetooth ") && ("ဖွင့်" in result || "ပိတ်" in result)
             "weather", "get_weather" -> result.startsWith("WEATHER_DATA|") || "°C" in result
             "play_spotify", "play_music" -> subject.isNotEmpty() && "ဖွင့်ပေးလိုက်ပါပြီ" in result
             else -> false
@@ -146,6 +153,8 @@ object IntentPatternLearner {
         if (trimmedPhrase.length < MIN_PHRASE_LEN || trimmedPhrase.length > MAX_PHRASE_LEN) return
         if (!enabled(context) || !supportsShortcut(commandType) || target.length > 150) return
         if (commandType == "run_macro" && !confirmedByUser) return
+        if (needsTeaching(commandType, target) &&
+            (!confirmedByUser || !PersonalClassifier.valid(trimmedPhrase, PersonalClassifier.labelFor(commandType)))) return
 
         try {
             val obj = load(context)
@@ -206,7 +215,9 @@ object IntentPatternLearner {
             // Exact match first
             val exact = obj.optJSONObject(key)
             if (exact != null && exactPhrase(exact.optString("phrase")) == exactPhrase(trimmed) &&
-                supportsShortcut(exact.optString("commandType"))) {
+                supportsShortcut(exact.optString("commandType")) &&
+                (!needsTeaching(exact.optString("commandType"), exact.optString("lastTarget")) ||
+                    exact.optBoolean("confirmed", false))) {
                 val confidence = exact.optInt("confidence", 0)
                 if (confidence >= minConfidence) {
                     return IntentMatch(
@@ -261,7 +272,8 @@ object IntentPatternLearner {
         return try {
             if (!enabled(context)) return ""
             val lines = getAllPatterns(context).asSequence()
-                .filter { it.confirmed && supportsShortcut(it.commandType) && it.commandType != "run_macro" &&
+                .filter { it.confirmed && !needsTeaching(it.commandType, it.lastTarget) &&
+                    supportsShortcut(it.commandType) && it.commandType != "run_macro" &&
                     !privateOrMixed.containsMatchIn(it.phrase) && !privateOrMixed.containsMatchIn(it.lastTarget) }
                 .take(8).map {
                     JSONArray().put(it.phrase.take(60)).put(it.commandType).put(it.lastTarget.take(100)).toString()

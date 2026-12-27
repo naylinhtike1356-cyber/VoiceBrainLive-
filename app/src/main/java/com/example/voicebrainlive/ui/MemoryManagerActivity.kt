@@ -116,34 +116,106 @@ class MemoryManagerActivity : AppCompatActivity() {
             filters = arrayOf(android.text.InputFilter.LengthFilter(60))
         }
         val labels = PersonalClassifier.Label.entries
+        var pickedPackage: String? = null
+        val pickApp = android.widget.Button(this).apply {
+            visibility = View.GONE
+            text = "App ရွေးပါ"
+            setOnClickListener {
+                isEnabled = false
+                lifecycleScope.launch {
+                    val apps = withContext(Dispatchers.IO) {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                            .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+                        @Suppress("DEPRECATION")
+                        packageManager.queryIntentActivities(intent, 0)
+                            .map { it.loadLabel(packageManager).toString() to it.activityInfo.packageName }
+                            .filter { it.second != packageName }
+                            .distinctBy { it.second }.sortedBy { it.first.lowercase() }
+                    }
+                    isEnabled = true
+                    if (!isAttachedToWindow) return@launch
+                    AlertDialog.Builder(this@MemoryManagerActivity).setTitle("App ရွေးပါ")
+                        .setItems(apps.map { "${it.first}\n${it.second}" }.toTypedArray()) { _, index ->
+                            pickedPackage = apps[index].second
+                            text = apps[index].first
+                        }.show()
+                }
+            }
+        }
         val choice = android.widget.Spinner(this).apply {
             adapter = android.widget.ArrayAdapter(this@MemoryManagerActivity,
                 android.R.layout.simple_spinner_dropdown_item, labels.map { it.title })
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    val label = labels[position]
+                    pickApp.visibility = if (label == PersonalClassifier.Label.APP) View.VISIBLE else View.GONE
+                    input.hint = if (label.exactOnly) "ခိုင်းချင်တဲ့ စကားအတိအကျ" else "မေးနေကျ စကားတစ်ခု"
+                }
+            }
         }
+        val preview = TextView(this).apply { visibility = View.GONE }
         val form = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             val pad = (20 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad, pad, 0)
             addView(TextView(context).apply {
-                text = "လုပ်ဆောင်ချက်ရွေးပြီး မေးနေကျ စကားတစ်ခု ရိုက်ပါ။ ဖုန်းထဲမှာ လေ့ကျင့်ပါမယ်။ အတည်ပြုထားတဲ့ နမူနာကို Gemini Live မှာလည်း သုံးနိုင်ပါတယ်။"
+                text = "နမူနာကို ဖုန်းမှာ သင်ပေးပါ။ မေးခွန်းနမူနာကို Gemini Live မှာလည်း သုံးနိုင်ပါတယ်။"
             })
             addView(choice)
+            addView(pickApp)
             addView(input)
+            addView(android.widget.Button(context).apply {
+                text = "မလုပ်ဆောင်ဘဲ စမ်းကြည့်မယ်"
+                setOnClickListener {
+                    val phrase = input.text.toString().trim()
+                    lifecycleScope.launch {
+                        val message = withContext(Dispatchers.Default) {
+                            val model = PersonalClassifier.train(applicationContext)
+                            val exact = model?.examples?.find { it.text.equals(phrase, true) }
+                            val label = exact?.label ?: model?.recognize(phrase)
+                            when {
+                                label == null -> "မသေချာသေးပါ။ နမူနာ ထပ်သင်ပေးပါ။"
+                                exact != null -> "သင်ထားတဲ့စကား • ${label.title} ${exact.target.removePrefix("package:")}"
+                                label.exactOnly -> "ဆင်တူပါတယ် • ${label.title}။ စကားအတိအကျ လိုပါတယ်။"
+                                else -> "ခန့်မှန်းချက် • ${label.title}"
+                            }
+                        }
+                        if (input.text.toString().trim() == phrase) {
+                            preview.text = message
+                            preview.visibility = View.VISIBLE
+                        }
+                    }
+                }
+            })
+            addView(preview)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("ကိုယ်ပိုင် AI").setView(form)
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { preview.visibility = View.GONE }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        val dialog = AlertDialog.Builder(this).setTitle("ကိုယ်ပိုင် AI")
+            .setView(android.widget.ScrollView(this).apply { addView(form) })
             .setPositiveButton("သင်ပေးမယ်", null)
             .setNeutralButton("ပြန်လေ့ကျင့်မယ်") { _, _ -> trainModel(null) }
             .setNegativeButton("ပယ်ဖျက်", null).show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val phrase = input.text.toString().trim()
-            if (!PersonalClassifier.valid(phrase)) {
-                input.error = "နံပါတ်နဲ့ ကိုယ်ရေးအချက်အလက်မပါတဲ့ မေးခွန်းတို ရေးပေးပါ"
+            val label = labels[choice.selectedItemPosition]
+            if (!PersonalClassifier.valid(phrase, label)) {
+                input.error = "နံပါတ်မပါတဲ့ စာလုံး ၄ လုံးနဲ့အထက် ရေးပေးပါ"
                 return@setOnClickListener
             }
-            val sample = PersonalClassifier.Sample(phrase, labels[choice.selectedItemPosition])
+            val target = if (label == PersonalClassifier.Label.APP) {
+                val pkg = pickedPackage ?: run { pickApp.performClick(); return@setOnClickListener }
+                "package:$pkg"
+            } else ""
+            val sample = PersonalClassifier.Sample(phrase, label, target)
             dialog.dismiss()
+            val detail = if (label.exactOnly) "${target.removePrefix("package:")}\nဒီစကား အတိအကျပြောရင် လုပ်ဆောင်ပါမယ်။\n" else ""
             AlertDialog.Builder(this).setTitle(sample.label.title)
-                .setMessage("“$phrase” အတွက် အရင်အဓိပ္ပာယ်ရှိရင် အစားထိုးပါမယ်။")
+                .setMessage("${detail}“$phrase” အတွက် အရင်အဓိပ္ပာယ်ရှိရင် အစားထိုးပါမယ်။".trim())
                 .setPositiveButton("အတည်ပြု") { _, _ -> trainModel(sample) }
                 .setNegativeButton("ပယ်ဖျက်", null).show()
         }
@@ -154,7 +226,7 @@ class MemoryManagerActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val model = withContext(Dispatchers.Default) {
                 if (sample != null) IntentPatternLearner.recordPattern(applicationContext,
-                    sample.text, sample.label.tool, confirmedByUser = true)
+                    sample.text, sample.label.tool, sample.target, confirmedByUser = true)
                 PersonalClassifier.train(applicationContext, force = true)
             }
             binding.trainPersonalModel.isEnabled = true
