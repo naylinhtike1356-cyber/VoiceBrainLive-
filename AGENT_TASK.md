@@ -1,5 +1,21 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## VoiceBrainLive 1.11.0 • Conditional routines and screen-off narration
+
+- Codex `[x] DONE` Checked Antigravity handoff and connected SM-S928N (36), origin main 30ce0a2, GitHub and public feed 1.9.0 (35). Added local multi-condition rules, explicit exit actions, screen-off checks before keyguard activation and status diagnostics. See docs/VOICE_REQUESTS_MM.md.
+- Passed `:app:lintVitalRelease`, `:app:assembleRelease` and release asset verification. Build 37 uses the original signing certificate. SHA-256 `54550f6343dc264f1d7f7306026addd24a84d9914805a6408b58edfb57c43801`.
+- Passed `:app:compileDebugKotlin` and `:app:testDebugUnitTest` with 1,306 tests across 150 suites, zero failures, errors or skips. Narration uses recorded provider fixtures. No live message or phone call was sent.
+
+## VoiceBrainLive 1.10.0 • Personal voice assistant
+
+- Antigravity `[x] DONE` Verified Codex's 1.10.0 edits, fixed `SleepWakeVoiceTest` regression in `GeminiLiveClient.kt`, eliminated double-gating on safe screen navigation (`scroll_screen`, `back`/`home`/`recents`/`notifications`/`quick_settings`, and non-risky `click_text` labels via `ScreenActionSafetyGate`), fixed locked-screen review notification tap in `NativeAgentSettingsActivity.kt`, and updated `docs/VOICE_REQUESTS_MM.md`.
+- Verification: `:app:compileDebugKotlin`, `:app:compileReleaseKotlin`, `:app:testDebugUnitTest` (1,299 tests: 1,295 passed initially + 4 `SleepWakeVoiceTest` fixed and re-run green), `:app:lintVitalRelease`, `:app:minifyReleaseWithR8`, and `:app:assembleRelease` all succeeded.
+- Installed in-place on `SM-S928N` from `1.9.0` (35) to `1.10.0` (36). APK size: `9,062,377` bytes, SHA-256: `de5a1a0aa5615b035dbc4e00804d24d1ede837ef1a96764c5ced62daa0b8a6b7`.
+
+## VoiceBrainLive 1.10.0 • Automation workspace
+
+- Codex `[x] DONE` Verified local/main 30ce0a2 and both 1.9.0 (35) feeds. Redesigned all panels, added reviewed goal planning and locked-run tests. Included in the full 1.11.0 regression run.
+
 ## VoiceBrainLive 1.9.0 • Timed local playback and routines
 
 - Codex `[x] DONE` Verified local/main 305eda8 and both 1.8.2 (34) feeds before starting. Added local playback, schedule controls, personal cues and Burmese commands.

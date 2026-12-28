@@ -7,7 +7,7 @@ import kotlinx.coroutines.ensureActive
 /** Direct USER input -> existing common guard. Recognizing a request is never permission to call. */
 object ReviewedCallInput {
     private val forbidden=Regex("[?？\"“”'‘’;\n\r]|မခေါ်|မဆက်|လား|မနက်ဖြန်|နောက်မှ|ပြီးတော့|ပြီးရင်|နှင့်|နဲ့|\\b(?:not|don't|tomorrow|later|and|or|then|if|when)\\b",RegexOption.IGNORE_CASE)
-    private val burmese=Regex("(.+?)(?:\\s*ကို)?\\s*ဖုန်း\\s*(?:ခေါ်|ဆက်)(?:ပေး(?:လိုက်)?(?:ပါ)?(?:ဦး|နော်)?|လိုက်(?:ပါ)?|ပါ)?")
+    private val burmese=Regex("(.+?)(?:\\s*(?:ဆီကို|ဆီ|ကို))?\\s*ဖုန်း\\s*(?:လေး)?(?:ခေါ်|ဆက်)(?:ပေး(?:လိုက်)?(?:ပါ)?(?:ဦး|နော်)?|လိုက်(?:ပါ)?|ပါ)?")
     private val english=Regex("(?:(?:please\\s+)?(?:call|phone|dial))\\s+(.+)",RegexOption.IGNORE_CASE)
     private val explicitIndex=Regex("""(?:number|no\.?|နံပါတ်|အမှတ်)\s*[1-9၁-၉][0-9၀-၉]{0,2}""",RegexOption.IGNORE_CASE)
     fun target(text:String):String? {

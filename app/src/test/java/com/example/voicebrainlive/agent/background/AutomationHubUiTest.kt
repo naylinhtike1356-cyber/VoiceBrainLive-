@@ -50,6 +50,34 @@ class AutomationHubUiTest {
         return a.findViewById(id)
     }
     private fun dialog() = ShadowAlertDialog.getLatestAlertDialog()
+
+    @Test fun naturalGoalRequiresReviewBeforeWritingAndUsesTheSameHub() = runBlocking<Unit> {
+        val controller = Robolectric.buildActivity(AutomationActivity::class.java).setup()
+        val a = controller.get()
+        tab(a, 2)
+        a.findViewById<View>(R.id.btnGoal).performClick()
+        idle()
+        val editor = dialog().window!!.decorView
+        tagged<EditText>(editor, "goal_input").setText("နေ့တိုင်း မနက် ၇ နာရီမှာ ဘက်ထရီနဲ့ Wi-Fi စစ်ပေး")
+        tagged<View>(editor, "goal_check").performClick()
+        until { dialog().window!!.decorView.findViewWithTag<View>("goal_preview") != null }
+        assertTrue(RoutineStorage.getAll(app).isEmpty())
+        val review = dialog().window!!.decorView
+        val steps = tagged<android.widget.TextView>(review,"goal_preview").text.toString()
+        assertTrue(steps, steps.contains("ဘက်ထရီ") && steps.contains("Wi-Fi"))
+        tagged<EditText>(review,"goal_phrase").setText("မနက်ခင်းစစ်ပါ")
+        tagged<View>(review,"goal_save").performClick()
+        idle()
+        val saved = RoutineStorage.getAll(app).single()
+        assertEquals("get_battery_status;get_wifi_status", saved.actionsSequence)
+        assertEquals(7, saved.hour)
+        assertEquals(0L, saved.onceAt)
+        assertFalse(saved.useLiveAgent)
+        assertEquals(1, a.findViewById<TabLayout>(R.id.hubTabs).selectedTabPosition)
+        dialog().dismiss()
+        controller.pause().stop().destroy()
+    }
+
     private fun openMacros(a: AutomationActivity) {
         tab(a, 1)
         a.findViewById<View>(R.id.btnOpenMacros).performClick()

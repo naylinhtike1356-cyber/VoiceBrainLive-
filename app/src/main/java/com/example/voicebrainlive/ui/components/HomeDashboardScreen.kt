@@ -116,7 +116,7 @@ fun HomeDashboardScreen(
                 Brush.verticalGradient(
                     listOf(
                         VoiceBrainBackground,
-                        Color(0xFF0E162B),
+                        Color(0xFF0D2032),
                         VoiceBrainBackgroundEnd
                     )
                 )
@@ -133,7 +133,7 @@ fun HomeDashboardScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
                     text = greeting,
                     color = VoiceBrainTextSecondary,
@@ -184,17 +184,17 @@ fun HomeDashboardScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TelemetryPill(
-                label = if (wakeWordActive) "🎙️ Wake: \"$wakePhraseLabel\"" else "🎙️ Wake: OFF",
+                label = if (wakeWordActive) "အသံနဲ့ခေါ်ရန် • $wakePhraseLabel" else "အသံနဲ့ခေါ်မယ်",
                 active = wakeWordActive,
                 onClick = { onToggleWakeWord?.invoke() ?: onStatusCardClick() }
             )
             TelemetryPill(
-                label = if (accessibilityReady) "🦾 Screen Co-Pilot: ON" else "🦾 Screen Co-Pilot: Setup",
+                label = if (accessibilityReady) "စကရင်အကူ • ဖွင့်ထားသည်" else "စကရင်အကူ ပြင်ဆင်မယ်",
                 active = accessibilityReady,
                 onClick = { onOpenAccessibilitySettings?.invoke() ?: onOpenAssistSettings?.invoke() ?: onStatusCardClick() }
             )
             TelemetryPill(
-                label = "⚡ Default Assist",
+                label = "ပင်မလက်ထောက်",
                 active = true,
                 onClick = { onOpenAssistSettings?.invoke() ?: onStatusCardClick() }
             )
@@ -211,12 +211,11 @@ fun HomeDashboardScreen(
                 .clickable(enabled = !voiceBusy, onClickLabel = "အသံနဲ့ ခိုင်းမယ်", onClick = onMicClick),
             contentAlignment = Alignment.Center
         ) {
-            Box(Modifier.size(174.dp).border(1.dp, accent.copy(alpha = .17f), CircleShape))
-            Box(Modifier.size(151.dp).border(1.dp, accent.copy(alpha = .26f), CircleShape))
-            AnimatedRobotAvatar(voiceStatus, Modifier.size(156.dp))
+            Box(Modifier.size(181.dp).border(1.dp, accent.copy(alpha = .16f), CircleShape))
+            AnimatedRobotAvatar(voiceStatus, Modifier.size(164.dp))
         }
 
-        Spacer(Modifier.height(10.dp))
+        VoiceRibbon(voiceStatus, Modifier.fillMaxWidth(.82f).height(42.dp))
 
         // Primary Action Button (28dp Pill)
         val ctaText = when {

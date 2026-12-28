@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@drawable/bg_gradient">
+    android:background="?attr/colorSurface">
 
     <!-- Header -->
     <LinearLayout android:id="@+id/macroHeader"
@@ -14,7 +14,7 @@
         android:gravity="center_vertical"
         android:padding="16dp"
         android:paddingTop="20dp"
-        android:background="@color/assistant_surface"
+        android:background="?attr/colorSurface"
         android:elevation="4dp">
 
         <ImageButton
@@ -31,8 +31,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="12dp"
-            android:text="အသံမက်ခရိုများ (Voice Macros)"
-            android:textColor="@color/assistant_text"
+            android:text="ကိုယ်ပိုင် အသံမက်ခရို"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
             android:fontFamily="sans-serif-medium" />
 
@@ -42,7 +42,7 @@
             android:layout_height="44dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_mic_modern"
-            app:tint="@color/assistant_primary_light"
+            app:tint="#A9F1E6"
             android:contentDescription="Create by Voice"
             android:layout_marginEnd="8dp" />
 
@@ -62,7 +62,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="@drawable/bg_action_card"
+        android:background="@drawable/bg_timer_surface"
         android:layout_margin="16dp"
         android:padding="16dp"
         android:visibility="visible">
@@ -74,7 +74,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🎙️ အသံဖြင့် မက်ခရိုဆောက်နည်း"
+                android:text="စကားတိုတစ်ခုနဲ့ အလုပ်များစွာ"
                 android:textColor="@color/assistant_primary_light"
                 android:textSize="15sp"
                 android:fontFamily="sans-serif-medium"
@@ -96,8 +96,8 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="အပေါ်ရှိ မိုက်ခရိုဖုန်းခလုတ်ကို နှိပ်ပြီး Gemini Assistant အား အောက်ပါအတိုင်း ပြော၍ မက်ခရိုအသစ်ကို အလွယ်တကူ ဆောက်ခိုင်းနိုင်သည် -"
-            android:textColor="@color/assistant_text"
+            android:text="＋ ကိုနှိပ်ပြီး လုပ်ချင်တာကို ရေးပါ။ အဆင့်တွေ စစ်ပြီး စကားတိုတစ်ခုနဲ့ သိမ်းထားနိုင်ပါတယ်။"
+                android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:layout_marginTop="8dp"
             android:lineSpacingExtra="3dp" />
@@ -105,8 +105,8 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="• 'ငါ အိပ်တော့မယ် လို့ပြောရင် ဖုန်းကို Silent လုပ်ပြီး ဓာတ်မီးပိတ်ပေး'\n• 'ငါ အလုပ်လုပ်မယ် လို့ပြောရင် focus mode ၃၀ မိနစ်ဖွင့်ပြီး အသံပိတ်ပေး'"
-            android:textColor="@color/assistant_secondary"
+            android:text="ဥပမာ   အသံ ၂၀% ထားပြီး အာရုံစိုက် ၂၅ မိနစ်"
+            android:textColor="#A9F1E6"
             android:textSize="13sp"
             android:layout_marginTop="8dp"
             android:lineSpacingExtra="4dp"
@@ -130,8 +130,8 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:padding="32dp"
-        android:text="မက်ခရိုများ မရှိသေးပါ။\nဥပမာ- 'create_macro' ဟုခေါ်ပြီး အသံဖြင့် ဆောက်နိုင်ပါသည်။"
-        android:textColor="@color/assistant_text_muted"
+        android:text="စကားတို မရှိသေးပါ။  ＋ ကိုနှိပ်ပြီး ဖန်တီးပါ။"
+        android:textColor="?attr/colorOnSurface"
         android:textSize="15sp"
         android:lineSpacingExtra="4dp"
         android:visibility="gone" />

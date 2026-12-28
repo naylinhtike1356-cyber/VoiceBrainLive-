@@ -12,7 +12,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:padding="12dp">
+        android:paddingHorizontal="10dp" android:paddingVertical="6dp">
 
         <ImageButton
             android:id="@+id/btnBack"
@@ -32,6 +32,10 @@
             android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
             android:fontFamily="sans-serif-medium" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btnGoal"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="52dp" android:text="＋   လုပ်ချင်တာရေးမယ်" android:textSize="14sp"
+            android:paddingHorizontal="12dp" app:cornerRadius="18dp" android:textColor="#103439" app:backgroundTint="#9AF1E4" />
     </LinearLayout>
 
     <com.google.android.material.tabs.TabLayout
@@ -39,7 +43,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
-        app:tabMode="fixed"
+        app:tabPaddingStart="3dp" app:tabPaddingEnd="3dp" app:tabMode="fixed"
         app:tabGravity="fill"
         app:tabIndicatorFullWidth="false"
         app:tabTextColor="?attr/colorOnSurface"
@@ -66,11 +70,11 @@
         android:id="@+id/tvTabHeading"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:visibility="gone"
+        android:textStyle="bold"
         android:paddingHorizontal="16dp"
         android:paddingTop="12dp"
         android:text="@string/hub_modes_heading"
-        android:textSize="15sp"
+        android:textSize="17sp"
         android:textColor="?attr/colorOnSurface"
         android:accessibilityLiveRegion="polite" />
 
@@ -80,11 +84,19 @@
         android:layout_height="wrap_content"
         android:paddingHorizontal="16dp"
         android:paddingTop="4dp"
-        android:paddingBottom="10dp"
+        android:paddingBottom="0dp"
         android:text="@string/hub_modes_explanation"
         android:textColor="?attr/colorOnSurface"
         android:textSize="13sp"
         android:lineSpacingExtra="3dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnConditions" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="54dp"
+        android:layout_marginHorizontal="16dp" android:layout_marginVertical="4dp"
+        android:text="အခြေအနေနဲ့ လုပ်ဆောင်ချက်   •   If → Then"
+        android:textAllCaps="false" android:textSize="15sp" android:textColor="#B5FAF1"
+        app:backgroundTint="#163B47" app:cornerRadius="16dp" />
 
     <FrameLayout
         android:id="@+id/hubContent"
@@ -140,294 +152,83 @@
             </LinearLayout>
 
             <!-- Bedtime Mode Card -->
-                <LinearLayout
-                    android:id="@+id/cardModeBedtime"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@drawable/bg_card"
-                    android:backgroundTint="?attr/colorSurface"
-                    android:padding="16dp"
-                    android:layout_marginBottom="12dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <TextView
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:text="🌙"
-                            android:textSize="22sp"
-                            android:gravity="center"
-                            android:layout_marginEnd="12dp" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="အိပ်စက်ချိန် မုဒ် (Bedtime Mode)"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="16sp"
-                                android:fontFamily="sans-serif-medium" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="ဖုန်းအသံတိတ် • ညအိပ်တီးလုံးဖွင့် • ၃၀ မိနစ်ကြာလျှင် သီချင်းပိတ်"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="12sp"
-                                android:layout_marginTop="2dp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="end"
-                        android:layout_marginTop="12dp">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnConfigBedtime"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:layout_marginEnd="8dp"
-                            android:text="အချိန်သတ်မှတ်ရန်"
-                            android:textSize="12sp"
-                            android:textAllCaps="false"
-                            app:cornerRadius="16dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnStartBedtime"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:text="အခုစတင်မည်"
-                            android:textSize="12sp"
-                            android:textAllCaps="false"
-                            app:cornerRadius="16dp" />
-                    </LinearLayout>
+            <LinearLayout android:id="@+id/cardModeBedtime" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_automation_panel" android:padding="18dp" android:layout_marginBottom="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="☾     ညအိပ်ချိန်" android:textSize="19sp" android:textStyle="bold"
+                    android:textColor="?attr/colorOnSurface" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="အသံတိတ်  ·  အသံ ၂၀%  ·  သီချင်း မိနစ် ၃၀" android:textSize="14sp" android:paddingVertical="10dp"
+                    android:textColor="?attr/colorOnSurface" android:alpha="0.85"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnConfigBedtime"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="ပြင်ဆင်မယ်" android:textAllCaps="false"
+                android:textColor="?attr/colorOnSurface" app:backgroundTint="#218EADB4" app:cornerRadius="16dp" />
+                    <Space android:layout_width="8dp" android:layout_height="1dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnStartBedtime"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="စတင်မယ်  →" android:textAllCaps="false"
+                android:textColor="#11363A" app:backgroundTint="#9AF1E4" app:cornerRadius="16dp" />
                 </LinearLayout>
-
-                <!-- Work Mode Card -->
-                <LinearLayout
-                    android:id="@+id/cardModeWork"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@drawable/bg_card"
-                    android:backgroundTint="?attr/colorSurface"
-                    android:padding="16dp"
-                    android:layout_marginBottom="12dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <TextView
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:text="💼"
-                            android:textSize="22sp"
-                            android:gravity="center"
-                            android:layout_marginEnd="12dp" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="အလုပ်ခွင် မုဒ် (Work Mode)"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="16sp"
-                                android:fontFamily="sans-serif-medium" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="စိုင်းလန့်လုပ် • အသံ ၅၀% ထား • ပျော်ရွှင်စေမည့်သီချင်းဖွင့်"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="12sp"
-                                android:layout_marginTop="2dp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="end"
-                        android:layout_marginTop="12dp">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnConfigWork"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:layout_marginEnd="8dp"
-                            android:text="အချိန်သတ်မှတ်ရန်"
-                            android:textSize="12sp"
-                            android:textAllCaps="false"
-                            app:cornerRadius="16dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnStartWork"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:text="အခုစတင်မည်"
-                            android:textSize="12sp"
-                            android:textAllCaps="false"
-                            app:cornerRadius="16dp" />
-                    </LinearLayout>
+            </LinearLayout>
+            <!-- Work Mode Card -->
+            <LinearLayout android:id="@+id/cardModeWork" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_automation_panel" android:padding="18dp" android:layout_marginBottom="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="▤     အလုပ်ချိန်" android:textSize="19sp" android:textStyle="bold"
+                    android:textColor="?attr/colorOnSurface" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="အသံတိတ်  ·  အသံ ၅၀%  ·  သီချင်း" android:textSize="14sp" android:paddingVertical="10dp"
+                    android:textColor="?attr/colorOnSurface" android:alpha="0.85"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnConfigWork"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="ပြင်ဆင်မယ်" android:textAllCaps="false"
+                android:textColor="?attr/colorOnSurface" app:backgroundTint="#218EADB4" app:cornerRadius="16dp" />
+                    <Space android:layout_width="8dp" android:layout_height="1dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnStartWork"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="စတင်မယ်  →" android:textAllCaps="false"
+                android:textColor="#11363A" app:backgroundTint="#9AF1E4" app:cornerRadius="16dp" />
                 </LinearLayout>
-
-                <!-- Focus Mode Card -->
-                <LinearLayout
-                    android:id="@+id/cardModeFocus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@drawable/bg_card"
-                    android:backgroundTint="?attr/colorSurface"
-                    android:padding="16dp"
-                    android:layout_marginBottom="12dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <TextView
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:text="🧘"
-                            android:textSize="22sp"
-                            android:gravity="center"
-                            android:layout_marginEnd="12dp" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="အာရုံစိုက် မုဒ် (Focus Mode)"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="16sp"
-                                android:fontFamily="sans-serif-medium" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="နှောင့်ယှက်မှုကင်းစင် • အာရုံစိုက်တီးလုံး • အသံတိတ်"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="12sp"
-                                android:layout_marginTop="2dp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="end"
-                        android:layout_marginTop="12dp">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnStartFocus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:text="အခုစတင်မည်"
-                            android:textSize="12sp"
-                            android:textAllCaps="false"
-                            app:cornerRadius="16dp" />
-                    </LinearLayout>
+            </LinearLayout>
+            <!-- Focus Mode Card -->
+            <LinearLayout android:id="@+id/cardModeFocus" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_automation_panel" android:padding="18dp" android:layout_marginBottom="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="◎     အာရုံစိုက်ချိန်" android:textSize="19sp" android:textStyle="bold"
+                    android:textColor="?attr/colorOnSurface" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="မိနစ် ၃၀  ·  အသံ ၄၀%  ·  သီချင်း" android:textSize="14sp" android:paddingVertical="10dp"
+                    android:textColor="?attr/colorOnSurface" android:alpha="0.85"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnStartFocus"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="စတင်မယ်  →" android:textAllCaps="false"
+                android:textColor="#11363A" app:backgroundTint="#9AF1E4" app:cornerRadius="16dp" />
                 </LinearLayout>
-
-                <!-- Morning Mode Card -->
-                <LinearLayout
-                    android:id="@+id/cardModeMorning"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@drawable/bg_card"
-                    android:backgroundTint="?attr/colorSurface"
-                    android:padding="16dp"
-                    android:layout_marginBottom="16dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <TextView
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:text="🌅"
-                            android:textSize="22sp"
-                            android:gravity="center"
-                            android:layout_marginEnd="12dp" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="မနက်ခင်း မုဒ် (Morning Briefing)"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="16sp"
-                                android:fontFamily="sans-serif-medium" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="ပုံမှန်အသံပြောင်း • မနက်ခင်းရာသီဥတုနှင့် သတင်းအကျဉ်းချုပ်"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="12sp"
-                                android:layout_marginTop="2dp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="end"
-                        android:layout_marginTop="12dp">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnStartMorning"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:text="အခုစတင်မည်"
-                            android:textSize="12sp"
-                            android:textAllCaps="false"
-                            app:cornerRadius="16dp" />
-                    </LinearLayout>
+            </LinearLayout>
+            <!-- Morning Mode Card -->
+            <LinearLayout android:id="@+id/cardModeMorning" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_automation_panel" android:padding="18dp" android:layout_marginBottom="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="☀     မနက်ခင်း" android:textSize="19sp" android:textStyle="bold"
+                    android:textColor="?attr/colorOnSurface" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="ရာသီဥတုနဲ့ ကျန်းမာရေး  ·  အသံ ၇၀%" android:textSize="14sp" android:paddingVertical="10dp"
+                    android:textColor="?attr/colorOnSurface" android:alpha="0.85"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnStartMorning"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="စတင်မယ်  →" android:textAllCaps="false"
+                android:textColor="#11363A" app:backgroundTint="#9AF1E4" app:cornerRadius="16dp" />
                 </LinearLayout>
+            </LinearLayout>
 
             </LinearLayout>
         </ScrollView>
@@ -440,26 +241,18 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnAddAutomation"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:text="@string/hub_add_routine"
-                android:textAllCaps="false"
-                app:cornerRadius="20dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnOpenMacros"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:text="သိမ်းထားသော မက်ခရိုများ"
-                android:textAllCaps="false" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:layout_margin="16dp">
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnAddAutomation"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="ကိုယ်တိုင်သတ်မှတ်" android:textAllCaps="false"
+                android:textColor="#11363A" app:backgroundTint="#9AF1E4" app:cornerRadius="16dp" />
+            <Space android:layout_width="8dp" android:layout_height="1dp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnOpenMacros"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="အသံမက်ခရို  →" android:textAllCaps="false"
+                android:textColor="?attr/colorOnSurface" app:backgroundTint="#218EADB4" app:cornerRadius="16dp" />
+        </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnExactAlarmSettings"
@@ -482,7 +275,7 @@
                     android:layout_height="match_parent"
                     android:gravity="center"
                     android:padding="32dp"
-                    android:text="@string/automation_empty"
+                    android:text="သိမ်းထားတဲ့ အလုပ် မရှိသေးပါ။\nအပေါ်က လုပ်ချင်တာရေးမယ် ကို နှိပ်ပြီး စပါ။"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="15sp"
                     android:lineSpacingExtra="4dp"

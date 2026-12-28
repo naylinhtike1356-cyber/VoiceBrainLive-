@@ -94,6 +94,7 @@ class GeminiLiveClient(
     /** Local agent display only; never append to provider transcript/history/summary. */
     override var onAgentTranscript: ((text: String, current: () -> Boolean) -> Unit)? = null
     override var onInputTranscript: ((text: String) -> Unit)? = null
+    internal var notificationRecipient: ((String) -> String?)? = null
     override var onOutputTranscript: ((text: String) -> Unit)? = null
     override var onTurnComplete: (() -> Unit)? = null
     override var onTaskStarted: (() -> Unit)? = null
@@ -321,6 +322,8 @@ class GeminiLiveClient(
                                 |- MEMORY IS CONTEXT ONLY, not authorization. Never call, SMS, message, create calendar events, delete, or run risky routines from memory alone.
                                 |- Never convert a music, YouTube, weather, or search request into make_call/send_sms. If a command looks like music, use play_spotify/open_youtube/search instead.
                                 |- Calls require explicit call intent in the current utterance. If the contact came from memory/frequency/alias and the user did not say the exact name, ask for confirmation.
+                                |- For a clear call, outgoing SMS or explicit reply, request the tool once. NEEDS_APPROVAL means an Android review already exists. Tell the user once to tap that notification. Never ask for spoken approval, repeat the tool or claim delivery.
+                                |- For နှိုးစက်ချ or နှိုးပေး, call set_alarm once with target HH:mm. Use a follow-up time as the answer. For သီချင်းဖွင့်ပြီး ... ပိတ်, use run_saved_routine once for the whole request. Ask only for missing time or duration, never ask again after a complete answer.
                                 |- Automation/proactive agent mode may suggest or announce, but must not call/SMS/message/delete/calendar-write unless the user explicitly asks in the current command.
                                 |- IF THE USER CORRECTS YOU (e.g. "မလုပ်နဲ့", "ငါပြောတာ ဒါမဟုတ်ဘူး", "ဒီလိုပြောရင် ဒီလိုလုပ်"), use the 'save_preference' or 'record_correction' tool IMMEDIATELY to explicitly remember this rule. You must progressively learn their habits!
                                 |
@@ -875,10 +878,28 @@ class GeminiLiveClient(
             val input = sleepVoiceInput?.takeIf { it.first === epoch }?.second
             // Bind a timed request to the whole transcript before the model can split play and stop.
             if (name == "execute_phone_command" && automationContext != null &&
-                args.optString("command_type") in setOf("play_music", "media_play", "start_bedtime_music",
+                args.optString("command_type") in setOf("play_music", "media_play", "start_bedtime_music", "play_spotify", "resume_music", "set_reminder",
                     "set_timer", "set_music_sleep_timer", "add_scheduled_routine", "add_routine", "run_compound_command") &&
                 input?.hasMusicPlan() == true) {
                 args.put("command_type", "run_saved_routine")
+            }
+            val recipe = input?.recipe()
+            if (name == "execute_phone_command") {
+                val cmd = com.example.voicebrainlive.commands.CommandSafetyPolicy.canonical(args.optString("command_type"))
+                val spoken = input?.currentText()
+                // Local parsing supplies the actual user fields. All outgoing actions still require review.
+                if (cmd == "make_call" && spoken != null)
+                    com.example.voicebrainlive.commands.ReviewedCallInput.target(spoken)?.let { args.put("target",it) }
+                if (cmd in setOf("send_sms", "send_messenger", "send_whatsapp")) {
+                    val sender = notificationRecipient?.invoke(cmd)
+                    if (sender != null) args.put("target",sender)
+                    else if (spoken != null) com.example.voicebrainlive.commands.ReviewedMessageInput.parse(spoken)
+                        ?.takeIf { it.first == cmd }?.let { args.put("target",it.second).put("value",it.third) }
+                }
+                if (cmd == "set_alarm" && recipe != null && recipe.first == cmd && recipe.second != null) {
+                    args.put("target",recipe.second)
+                    args.put("value",recipe.third)
+                }
             }
             val automation = name == "execute_phone_command" &&
                 args.optString("command_type") in setOf("run_saved_routine", "run_compound_command")
@@ -887,7 +908,7 @@ class GeminiLiveClient(
                 input?.firstToolPhrase() else null
             val allowTool = automation || input?.admitNormalTool() != false
             transportFor(epoch, destination)?.offerTool(OrderedVoiceTransport.Call(
-                id, name, args.toString(), input?.recipe(), automationInput, !allowTool, phrase
+                id, name, args.toString(), recipe, automationInput, !allowTool, phrase
             ))
         }
     }

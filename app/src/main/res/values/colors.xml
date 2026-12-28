@@ -9,36 +9,36 @@
     <color name="white">#FFFFFFFF</color>
 
     <!-- Modern Dark Theme - L5 Pro Calm Voice Companion -->
-    <color name="assistant_bg">#0B1020</color>
-    <color name="assistant_bg_gradient_start">#0B1020</color>
-    <color name="assistant_bg_gradient_end">#101B38</color>
-    <color name="assistant_surface">#151D33</color>
-    <color name="assistant_surface_soft">#18264B</color>
-    <color name="assistant_card">#1C2744</color>
-    <color name="assistant_card_stroke">#2A3A60</color>
-    <color name="settings_divider">#22345F</color>
+    <color name="assistant_bg">#081321</color>
+    <color name="assistant_bg_gradient_start">#081321</color>
+    <color name="assistant_bg_gradient_end">#10273B</color>
+    <color name="assistant_surface">#112336</color>
+    <color name="assistant_surface_soft">#193249</color>
+    <color name="assistant_card">#172D43</color>
+    <color name="assistant_card_stroke">#315069</color>
+    <color name="settings_divider">#264257</color>
     
     <!-- Accent Colors -->
-    <color name="assistant_primary">#8B5CF6</color>
-    <color name="assistant_primary_light">#A78BFA</color>
-    <color name="assistant_secondary">#22C7E8</color>
-    <color name="assistant_accent">#F472B6</color>
+    <color name="assistant_primary">#5862D9</color>
+    <color name="assistant_primary_light">#BABFFF</color>
+    <color name="assistant_secondary">#47DEDB</color>
+    <color name="assistant_accent">#FF96BA</color>
     
     <!-- Mic Button States -->
     <color name="mic_idle">#2A385E</color>
-    <color name="mic_listening">#8B5CF6</color>
-    <color name="mic_speaking">#22C7E8</color>
-    <color name="mic_glow">#8B5CF680</color>
+    <color name="mic_listening">#5862D9</color>
+    <color name="mic_speaking">#47DEDB</color>
+    <color name="mic_glow">#5862D980</color>
     
     <!-- Text Colors -->
     <color name="assistant_text">#F8FAFC</color>
     <color name="assistant_text_secondary">#CBD5E1</color>
-    <color name="assistant_text_muted">#94A3B8</color>
+    <color name="assistant_text_muted">#AAC0D5</color>
     
     <!-- Waveform Colors -->
-    <color name="wave_1">#8B5CF6</color>
-    <color name="wave_2">#22C7E8</color>
-    <color name="wave_3">#F472B6</color>
+    <color name="wave_1">#5862D9</color>
+    <color name="wave_2">#47DEDB</color>
+    <color name="wave_3">#FF96BA</color>
     <color name="wave_4">#38BDF8</color>
     
     <!-- Status Colors -->
@@ -54,12 +54,12 @@
     <color name="light_text_secondary">#6B7280</color>
     
     <!-- Legacy colors for old drawables -->
-    <color name="assistant_mic">#8B5CF6</color>
+    <color name="assistant_mic">#5862D9</color>
     <color name="assistant_mic_listening">#22C55E</color>
-    <color name="assistant_waveform">#8B5CF6</color>
+    <color name="assistant_waveform">#5862D9</color>
     
     <!-- Chat Message Colors -->
-    <color name="chat_bubble_user">#8B5CF6</color>
+    <color name="chat_bubble_user">#5862D9</color>
     <color name="chat_bubble_assistant">#F5F5F7</color>
     <color name="message_input_bg">#F5F5F7</color>
     <color name="message_input_stroke">#E5E5E7</color>

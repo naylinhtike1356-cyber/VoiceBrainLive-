@@ -46,6 +46,7 @@ object SleepWakePhrases {
             .map{if(it in '၀'..'၉')'0'+(it-'၀')else it}.joinToString("")
             .replace("၊","").replace("။","").removePrefix("ငါ").removePrefix("ကျွန်တော်").removePrefix("ကျွန်မ")
             .replace("နှိုးစက်ကို","နှိုးစက်").replace("နိုးစက်ကို","နိုးစက်")
+        s=SpokenTime.normalize(s)
         if(s in setOf("နှိုးစက်ရပ်","နှိုးစက်ပိတ်","နိုးစက်ရပ်","နိုးစက်ပိတ်","နှိုးစက်ဖျက်","နိုးစက်ဖျက်","နှိုးစက်ပယ်ဖျက်","နိုးစက်ပယ်ဖျက်","နှိုးစက်ဖျက်သိမ်း","နိုးစက်ဖျက်သိမ်း","နှိုးစက်နဲ့အသံရပ်","အသံရောနှိုးစက်ရောရပ်","နှိုးစက်ရောအသံရောရပ်"))return Triple("stop_wake_alarm",null,null)
         if(s in setOf("ရပ်","ရပ်တော့","ရပ်လိုက်တော့","နိုးပြီ","နိုးပါပြီ"))return Triple("stop_wake_alarm",null,null)
         if(s in setOf("သီချင်းပိတ်ချိန်ပယ်ဖျက်","သီချင်းပိတ်မယ့်အချိန်ပယ်ဖျက်","သီချင်းတိုင်မာပယ်ဖျက်"))return Triple("cancel_music_sleep_timer",null,null)
@@ -80,7 +81,12 @@ object SleepWakePhrases {
 /** Ephemeral bounded input-transcription buffer; never accepts model/tool output or persists text.
  * Only a closed recipe is copied onto the queued call, and it can only reject a wrong Clock tool.
  */
-class SleepWakeTranscript {
+class SleepWakeTranscript(private val now:()->Long = { System.nanoTime()/1_000_000 }) {
+    private var musicQuestionAt:Long? = null
+    private var alarmQuestionAt:Long? = null
+    private var ambiguousHour: String? = null
+    private fun recent(at:Long?) = at != null && now()-at in 0..45_000L
+    private fun effectiveInput() = if (recent(musicQuestionAt)) SpokenTime.musicAnswer(text) ?: text else text
     private var text=""
     private var newTurn=false
     private var overflow=false
@@ -92,15 +98,25 @@ class SleepWakeTranscript {
         val next=when{ text.isEmpty()->fragment;fragment.startsWith(text)->fragment;text.endsWith(fragment)->text;else->text+fragment }
         if(next.length>300){text="";overflow=true}else text=next
     }
-    fun finish(){newTurn=true}
+    fun finish(){
+        if (!newTurn) {
+            musicQuestionAt = if (!overflow && SpokenTime.needsDuration(text)) now() else null
+            alarmQuestionAt = if (!overflow && com.example.voicebrainlive.OfflineCommandMatcher.matchDirectAction(text)
+                == Triple("set_alarm",null,null)) now() else null
+            ambiguousHour = if (alarmQuestionAt != null)
+                Regex("""([0-9]{1,2})နာရီ""").find(SpokenTime.compact(text))?.groupValues?.get(1) else null
+        }
+        newTurn=true
+    }
+    fun currentText() = text.takeUnless { newTurn || overflow }
     fun firstToolPhrase(): String? =
         text.trim().takeIf { !newTurn && !overflow && !toolQueued && it.length in 2..60 }
-    fun hasMusicPlan() = !newTurn && !overflow && !toolQueued && TimedMusic.parse(text) != null
+    fun hasMusicPlan() = !newTurn && !overflow && !toolQueued && TimedMusic.parse(effectiveInput()) != null
     fun takeAutomationInput(): String? {
         if (newTurn || overflow || toolQueued || text.isBlank()) return null
         toolQueued = true
         automationQueued = true
-        return text
+        return effectiveInput()
     }
     fun admitNormalTool(): Boolean {
         if (newTurn) return true
@@ -108,6 +124,17 @@ class SleepWakeTranscript {
         toolQueued = true
         return true
     }
-    fun recipe()=if(overflow)null else SleepWakePhrases.match(text)
-        ?:com.example.voicebrainlive.OfflineCommandMatcher.matchDirectAction(text)?.takeIf{it.first=="set_alarm"}
+    fun recipe():Triple<String,String?,String?>? {
+        if (overflow || newTurn) return null
+        SleepWakePhrases.match(effectiveInput())?.let { return it }
+        val answer = SpokenTime.compact(text)
+        val alarm = com.example.voicebrainlive.OfflineCommandMatcher.matchDirectAction(text)
+            ?.takeIf { it.first=="set_alarm" }
+        if (alarm != null && (answer.contains("နှိုး") || answer.contains("နိုးစက်") || answer.contains("အလားမ်") || recent(alarmQuestionAt))) return alarm
+        if (recent(alarmQuestionAt) && Regex("(?:မနက်|နံနက်|နေ့လယ်|ညနေ|ည)[0-9]{1,2}").matches(answer))
+            return com.example.voicebrainlive.OfflineCommandMatcher.matchDirectAction(answer+"နာရီနှိုးစက်ထား")
+        if (recent(alarmQuestionAt) && ambiguousHour != null && answer in setOf("မနက်","နံနက်","နေ့လယ်","ညနေ","ည"))
+            return com.example.voicebrainlive.OfflineCommandMatcher.matchDirectAction(answer+ambiguousHour+"နာရီနှိုးစက်ထား")
+        return null
+    }
 }

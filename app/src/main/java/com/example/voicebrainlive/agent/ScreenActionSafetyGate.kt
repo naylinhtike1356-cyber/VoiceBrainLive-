@@ -85,11 +85,11 @@ object ScreenActionSafetyGate {
     )
 
     private val SEND_ENGLISH_REGEX = Regex(
-        """\b(send|post|publish|submit|reply|forward|share\s+now)\b""",
+        """\b(send|post|publish|submit|reply|forward|share\s+now|call|dial|sms|confirm|approve|allow)\b""",
         RegexOption.IGNORE_CASE
     )
     private val SEND_BURMESE_KEYWORDS = listOf(
-        "ပို့မည်", "ပေးပို့", "စာပို့", "တင်မည်", "ပြန်ပို့"
+        "ပို့", "တင်မည်", "ဖုန်းခေါ်", "ခေါ်ဆို", "အတည်ပြု", "ခွင့်ပြု", "보내기", "전송", "통화", "삭제", "결제"
     )
 
     /** Commands already routed through [com.example.voicebrainlive.commands.ActionTargetResolver] in executePlan. */

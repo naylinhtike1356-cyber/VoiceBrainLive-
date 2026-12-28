@@ -28,6 +28,16 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
 
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
+    internal var conditions: com.example.voicebrainlive.routines.ConditionMonitor? = null
+        private set
+
+    internal fun refreshConditions() {
+        conditions?.stop()
+        conditions = null
+        if (instance === this && com.example.voicebrainlive.routines.ConditionStore.rules(this).any { it.enabled }) {
+            conditions = com.example.voicebrainlive.routines.ConditionMonitor(this).also { it.start() }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -35,6 +45,8 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        conditions?.stop()
+        conditions = null
         tts?.stop()
         tts?.shutdown()
         tts = null
@@ -58,12 +70,15 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         instance = this
+        refreshConditions()
         com.example.voicebrainlive.MediaSessionHelper.onListenerConnected(this)
         Log.d(TAG, "UnifiedNotificationListener connected — SMS, Health, Weather, Media & Apps ready")
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        conditions?.stop()
+        conditions = null
         instance = null
         com.example.voicebrainlive.MediaSessionHelper.onListenerDisconnected()
         Log.d(TAG, "UnifiedNotificationListener disconnected")
@@ -119,6 +134,7 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
         }
 
         if (isMessagingApp) {
+            if (isSelectedApp) conditions?.signal(pkg)
             val cleanSender = stripMessageCount(sender)
             lastNotifiedKey = sbn.key
             lastNotifiedPackage = pkg
@@ -139,14 +155,21 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
 
             lastNotifiedKey = sbn.key
             Log.d(TAG, "Selected notification received; private content omitted")
-            if (com.example.voicebrainlive.agent.nativeapps.NativeAgentSettings.enabled(this)) {
+            val locked = com.example.voicebrainlive.notifications.AgentNotificationAudio.screenPrivate(this)
+            val interactive = !locked && isMessagingApp &&
+                com.example.voicebrainlive.notifications.NotificationReading.replyTool(pkg) != null &&
+                com.example.voicebrainlive.agent.nativeapps.NativeAgentSettings.interactiveReplies(this)
+            if (!interactive && com.example.voicebrainlive.agent.nativeapps.NativeAgentSettings.enabled(this)) {
                 try {
                     com.example.voicebrainlive.notifications.AgentNotificationAudio.submit(this, sbn.key, pkg, appLabel, title, messageText)
                 } catch (_: Exception) {
                     com.example.voicebrainlive.agent.nativeapps.NativeAgentSettings.status(this, "STORAGE_UNAVAILABLE")
                 }
             } else {
-                if ((getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isDeviceLocked) return
+                if (com.example.voicebrainlive.notifications.AgentNotificationAudio.screenPrivate(this)) {
+                    com.example.voicebrainlive.agent.nativeapps.NativeAgentSettings.status(this,"UNLOCK_REQUIRED")
+                    return
+                }
                 if (isMessagingApp) {
                     val cleanSender = stripMessageCount(sender).ifBlank { title.ifBlank { appLabel } }
                     launchAiReplySession(pkg, cleanSender, messageText.take(480))
@@ -621,6 +644,7 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
 
             if ((notif.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0) return false
             if ((notif.flags and android.app.Notification.FLAG_FOREGROUND_SERVICE) != 0) return false
+            if ((notif.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0) return false
 
             val title = extras.getCharSequence("android.title")?.toString()?.lowercase() ?: ""
             val text = extras.getCharSequence("android.text")?.toString()?.lowercase() ?: ""

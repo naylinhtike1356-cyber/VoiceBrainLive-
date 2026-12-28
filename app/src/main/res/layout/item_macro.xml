@@ -4,8 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
-    android:background="@drawable/bg_card"
-    android:backgroundTint="?attr/colorSurface"
+    android:background="@drawable/bg_automation_panel"
     android:elevation="2dp"
     android:orientation="horizontal"
     android:padding="16dp"
@@ -31,7 +30,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="set_focus_mode:30; set_ringer_silent"
+            android:text="အာရုံစိုက်မုဒ် ၃၀ မိနစ်"
             android:textColor="?attr/colorOnSurface"
             android:textSize="13sp" />
         <TextView android:id="@+id/tvMacroStatus" android:background="@drawable/bg_hub_badge" android:paddingHorizontal="8dp" android:paddingVertical="4dp" android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -45,5 +44,5 @@
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:src="@android:drawable/ic_menu_delete"
         app:tint="@color/assistant_primary"
-        android:contentDescription="Delete Macro" />
+        android:contentDescription="မက်ခရို ဖျက်ရန်" />
 </LinearLayout>

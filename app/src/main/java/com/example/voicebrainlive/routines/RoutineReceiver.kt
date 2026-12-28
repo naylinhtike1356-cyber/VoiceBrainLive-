@@ -55,6 +55,15 @@ class RoutineReceiver : BroadcastReceiver() {
             } else RoutineScheduler.schedule(context, routine)
             return
         }
+        if (routine != null && type == GoalPlan.TYPE && !isPre && occurrence > 0) {
+            // Short, reviewed device operations never need voice, overlay or a foreground service.
+            try {
+                executeFallbackInReceiver(context, routine)
+            } finally {
+                RoutineScheduler.schedule(context, routine)
+            }
+            return
+        }
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
@@ -113,6 +122,9 @@ class RoutineReceiver : BroadcastReceiver() {
         val pending = goAsync()
         if (pending == null && routine.useLiveAgent) return onStartBlocked(context, routine.id, false)
         val appContext = context.applicationContext ?: context
+        val lock = appContext.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VoiceBrain:RoutineDispatch")
+        runCatching { lock.acquire(9_000) }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val result = withTimeout(8_000L) {
@@ -124,12 +136,13 @@ class RoutineReceiver : BroadcastReceiver() {
                         AutomationExecutionLedger.Result.PARTIAL
                     )
                 ) {
-                    com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(appContext)
+                    RoutineNotice.review(appContext, routine.id, AutomationExecutionLedger.classify(result))
                 }
             } catch (_: Exception) {
                 AutomationExecutionLedger.record(appContext, routine.id, AutomationExecutionLedger.Result.BLOCKED)
-                com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(appContext)
+                RoutineNotice.review(appContext, routine.id)
             } finally {
+                runCatching { if (lock.isHeld) lock.release() }
                 pending?.finish()
             }
         }
@@ -138,7 +151,8 @@ class RoutineReceiver : BroadcastReceiver() {
     private fun onStartBlocked(context: Context, id: Int, isPre: Boolean) {
         android.util.Log.w("RoutineReceiver", "Routine start blocked; user review required")
         if (!isPre) AutomationExecutionLedger.record(context, id, AutomationExecutionLedger.Result.BLOCKED)
-        com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(context)
+        if (id > 0) RoutineNotice.review(context, id)
+        else com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(context)
     }
 
     companion object {

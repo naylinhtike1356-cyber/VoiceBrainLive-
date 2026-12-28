@@ -45,12 +45,12 @@ class AutomationApprovalActivity : FragmentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 40, 32, 40)
             filterTouchesWhenObscured = true
-            setBackgroundColor(Color.parseColor("#121316"))
+            setBackgroundColor(Color.parseColor("#081321"))
         }
 
         // Header Title
         val headerTitle = TextView(this).apply {
-            text = "🛡️ အတည်ပြုချက် တောင်းခံလွှာ / Security Review"
+            text = "မလုပ်ဆောင်မီ စစ်ဆေးပါ"
             textSize = 20f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(Color.parseColor("#E2E8F0"))
@@ -110,7 +110,12 @@ class AutomationApprovalActivity : FragmentActivity() {
         }
 
         val confirm = Button(this).apply {
-            text = "ဤ exact action ကို အတည်ပြုမည် / Confirm"
+            text = when (shown.command) {
+                "send_sms" -> "အတည်ပြုပြီး SMS ပို့မယ်"
+                "send_messenger", "send_whatsapp" -> "စာကြမ်းကို App မှာ ဖွင့်မယ်"
+                "make_call" -> if (shown.scope.startsWith("SIMULATION")) "စမ်းသပ်မယ်" else "အတည်ပြုပြီး ဖုန်းခေါ်မယ်"
+                else -> "အတည်ပြုမယ် / Confirm"
+            }
             textSize = 15f
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
@@ -197,11 +202,13 @@ class AutomationApprovalActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
-        com.example.voicebrainlive.commands.ApprovalUiLease.resume(this)
+        if (!isAuthenticating || !com.example.voicebrainlive.commands.ApprovalUiLease.currentTap(lease))
+            com.example.voicebrainlive.commands.ApprovalUiLease.resume(this)
     }
 
     override fun onPause() {
         super.onPause()
+        if (isFinishing) com.example.voicebrainlive.commands.ApprovalUiLease.pause(this)
         if (!isAuthenticating && !isFinishing) {
             com.example.voicebrainlive.commands.ApprovalUiLease.pause(this)
             lease = null

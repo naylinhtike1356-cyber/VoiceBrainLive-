@@ -11,9 +11,20 @@ object ReviewedMessageInput {
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
 
-    private fun parse(text: String): Triple<String, String, String>? {
+    private val spokenSms = Regex(
+        """^([^၊။:?!？\n\r]{1,60}?)\s*(?:ကို|ဆီကို|ဆီ)\s*(.+?)\s*လို့\s*(?:sms|ရိုးရိုး\s*(?:စာ|မက်ဆေ့ချ်|မက်စေ့)|စာတို)\s*ပို့(?:ပေး|လိုက်)?(?:ပါ)?(?:နော်)?[။.!]?$""",
+        RegexOption.IGNORE_CASE
+    )
+
+    internal fun parse(text: String): Triple<String, String, String>? {
         if (text.length !in 1..4096) return null
-        val (app, raw, body) = pattern.matchEntire(text.trimStart())?.destructured ?: return null
+        val typed = pattern.matchEntire(text.trimStart())
+        val (app, raw, body) = if (typed != null) typed.destructured.let { (a,r,b) -> Triple(a,r,b) }
+        else {
+            val (name, message) = spokenSms.matchEntire(text.trim())?.destructured ?: return null
+            if (Regex("မပို့|နောက်မှ|ပြီးရင်|မနက်ဖြန်|နဲ့").containsMatchIn(name)) return null
+            Triple("sms", name, message)
+        }
         val recipient = raw.trim()
         if (recipient.isEmpty() || body.isBlank() ||
             recipient.any { it in ";?？<>{}[]/\\\"&" || it.isISOControl() }) return null

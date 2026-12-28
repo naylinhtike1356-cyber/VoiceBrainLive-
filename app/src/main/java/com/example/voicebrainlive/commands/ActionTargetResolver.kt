@@ -329,7 +329,8 @@ object ActionTargetResolver {
                         if (currentService !== service) return@Operation false
                         val nowEl = currentService.resolveElement("#${element.index}")
                             ?: currentService.resolveElement(raw)
-                        nowEl != null && nowEl.bounds == capturedBounds
+                        nowEl != null && nowEl.bounds == capturedBounds && nowEl.text == element.text &&
+                            nowEl.contentDesc == element.contentDesc
                     },
                     {
                         withContext(Dispatchers.Main) {
@@ -337,6 +338,10 @@ object ActionTargetResolver {
                             if (VoiceBrainAccessibilityService.instance !== service) {
                                 return@withContext "BLOCKED: Accessibility service changed or disconnected."
                             }
+                            val current = service.resolveElement("#${element.index}")
+                            if (current == null || current.bounds != capturedBounds || current.text != element.text ||
+                                current.contentDesc != element.contentDesc)
+                                return@withContext "BLOCKED: Screen target changed."
                             val ok = if (canonical == "long_click") {
                                 service.longClickText("#${element.index}")
                             } else {

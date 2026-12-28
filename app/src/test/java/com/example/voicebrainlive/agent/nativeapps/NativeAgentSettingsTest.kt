@@ -27,6 +27,20 @@ class NativeAgentSettingsTest {
     @Before fun setup(){ShadowSecureSettingsStorage.reset();prefs.edit().clear().putString(SettingsActivity.KEY_GEMINI_API,"synthetic-host-only-key").putString(SettingsActivity.KEY_GEMINI_MODEL,"models/test-reviewed").putStringSet(SettingsActivity.KEY_SELECTED_NOTIFICATION_APPS,setOf("selected.app")).commit()}
     @After fun cleanup(){AgentNotificationAudio.queue.clear();ShadowSecureSettingsStorage.reset()}
     private fun enable()=NativeAgentSettings.setEnabled(app,true,NativeAgentSettings.binding(app))
+    @Test fun lockScreenRequiresSeparateCurrentConsent() {
+        assertTrue(enable())
+        assertFalse(NativeAgentSettings.allowLocked(app))
+        assertTrue(NativeAgentSettings.setEnabled(app,true,NativeAgentSettings.binding(app),true))
+        assertTrue(NativeAgentSettings.allowLocked(app))
+        assertFalse(NativeAgentSettings.interactiveReplies(app))
+        assertTrue(NativeAgentSettings.setEnabled(app,true,NativeAgentSettings.binding(app),true,true))
+        assertTrue(NativeAgentSettings.interactiveReplies(app))
+        prefs.edit().putStringSet(SettingsActivity.KEY_SELECTED_NOTIFICATION_APPS,setOf("other.app")).commit()
+        assertFalse(NativeAgentSettings.interactiveReplies(app))
+        assertFalse(NativeAgentSettings.allowLocked(app))
+        assertTrue(enable())
+        assertFalse(NativeAgentSettings.allowLocked(app))
+    }
     @Test fun disabledUntilExactReviewAndNeverImplicitlyEnabledBySelectedApps(){assertFalse(NativeAgentSettings.enabled(app));assertFalse(NativeAgentSettings.setEnabled(app,true));assertTrue(enable());assertTrue(NativeAgentSettings.enabled(app))}
     @Test fun modelProfileAndKeyChangesInvalidateConsent(){assertTrue(enable());prefs.edit().putString(SettingsActivity.KEY_GEMINI_MODEL,"models/changed").commit();assertFalse(NativeAgentSettings.enabled(app));assertTrue(enable());prefs.edit().putString(SettingsActivity.KEY_GEMINI_API,"different-host-key").commit();assertFalse(NativeAgentSettings.enabled(app));assertTrue(enable());prefs.edit().putStringSet(SettingsActivity.KEY_SELECTED_NOTIFICATION_APPS,setOf("other.app")).commit();assertFalse(NativeAgentSettings.enabled(app))}
     @Test fun oldReviewCannotEnableDifferentScope(){val old=NativeAgentSettings.binding(app);prefs.edit().putString(SettingsActivity.KEY_VOICE,"Kore").commit();assertFalse(NativeAgentSettings.setEnabled(app,true,old));assertFalse(NativeAgentSettings.enabled(app))}

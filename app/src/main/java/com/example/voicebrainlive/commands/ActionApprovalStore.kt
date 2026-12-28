@@ -53,6 +53,13 @@ class ActionApprovalStore(
     @Synchronized
     fun pending(id: String): Pending? = entries[id]?.pending?.takeIf { it.deadline > clock() && isCurrent(it) }
 
+    @Synchronized
+    fun awaitingReview(session: String, snapshot: ActionSnapshot): Pending? =
+        entries.values.firstOrNull {
+            !it.approved && it.pending.session == session && it.pending.snapshot == snapshot &&
+                isCurrent(it.pending) && !isExpired(it.pending)
+        }?.pending
+
     fun isExpired(pending: Pending): Boolean = pending.deadline <= clock()
 
     /** Called only by the explicit preview UI after successful Android authentication. */

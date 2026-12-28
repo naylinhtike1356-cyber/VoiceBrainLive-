@@ -75,7 +75,7 @@ class RoutineSpeakerService : Service() {
         Log.d(TAG, "Triggered id=$id type=$type isPre=$isPre shouldSpeak=$shouldSpeak routineName=$routineName")
 
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-        val tapIntent = Intent(this, MainActivity::class.java).apply {
+        val tapIntent = RoutineNotice.open(this).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val pendingIntent = PendingIntent.getActivity(
@@ -85,8 +85,8 @@ class RoutineSpeakerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val channelId = if (isPre) CHANNEL_ID_LOW else CHANNEL_ID_HIGH
-        createChannel(channelId, NotificationManager.IMPORTANCE_HIGH)
+        val channelId = if (!shouldSpeak) "routine_progress" else if (isPre) CHANNEL_ID_LOW else CHANNEL_ID_HIGH
+        createChannel(channelId, if (shouldSpeak) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW)
 
         val notifText = when {
             routineName.isNotBlank() -> "လုပ်ဆောင်နေသည်: $routineName"
@@ -99,8 +99,11 @@ class RoutineSpeakerService : Service() {
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Voice Brain Agent")
             .setContentText(notifText)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setOnlyAlertOnce(true)
+            .setSilent(!shouldSpeak)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPriority(if (shouldSpeak) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
+            .setCategory(if (shouldSpeak) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setAutoCancel(true)
@@ -140,7 +143,7 @@ class RoutineSpeakerService : Service() {
                                     AutomationExecutionLedger.Result.FAILED,
                                     AutomationExecutionLedger.Result.PARTIAL
                                 )) {
-                                com.example.voicebrainlive.voice.AgentSpeech.showOpenNotification(this@RoutineSpeakerService)
+                                RoutineNotice.review(this@RoutineSpeakerService, id, AutomationExecutionLedger.classify(result))
                             }
                             if (shouldSpeak && shouldSpeakResult(type, result, announce)) {
                                 speakAndAwait(result, isCalm = true)

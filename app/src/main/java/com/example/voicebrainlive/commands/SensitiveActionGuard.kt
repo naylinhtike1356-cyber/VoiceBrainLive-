@@ -26,6 +26,7 @@ object SensitiveActionGuard {
     private val operations = mutableMapOf<String, Operation>()
     private data class Flight(val request: ActionApprovalStore.Pending, val operation: Operation, val job: Job?, @Volatile var revoked: Boolean = false)
     private val inFlight = mutableMapOf<String, Flight>()
+    @Synchronized fun reviewing(id: String): Boolean = store.pending(id) != null || id in inFlight
 
     suspend fun run(
         context: Context, session: String, command: String, target: String?, value: String?,
@@ -38,13 +39,46 @@ object SensitiveActionGuard {
             CommandSafetyPolicy.Classification.SENSITIVE -> Unit
         }
         val epoch = store.epoch(session) ?: return "BLOCKED: Session closed; request in a fresh session."
+        val canonicalCmd = CommandSafetyPolicy.canonical(command)
+        val isSafeNavAction = canonicalCmd == "perform_system_action" &&
+            (target ?: value)?.trim()?.lowercase(java.util.Locale.ROOT) in setOf(
+                "back", "home", "recents", "notifications", "quick_settings"
+            )
+        val direct = canonicalCmd in setOf("click_text","scroll_screen","perform_system_action") &&
+            com.example.voicebrainlive.agent.nativeapps.NativeAgentSettings.directScreenActions(context) &&
+            !com.example.voicebrainlive.notifications.AgentNotificationAudio.screenPrivate(context)
+        if (isSafeNavAction && direct) {
+            val service = com.example.voicebrainlive.VoiceBrainAccessibilityService.instance
+            if (service != null) {
+                val nav = (target ?: value)!!.trim().lowercase(java.util.Locale.ROOT)
+                return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    if (service.performSystem(nav)) "$nav လုပ်ဆောင်လိုက်ပါပြီ။"
+                    else "$nav လုပ်ဆောင်ရန် မအောင်မြင်ပါ။"
+                }
+            }
+        }
         val operation = try {
             ActionTargetResolver.prepare(context.applicationContext, command, target, value)
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { null }
             ?: return "BLOCKED: Exact target, destination or scope မရှင်းလင်းပါ။ Explicit recipient/target ID လိုအပ်သည်။"
+        val simpleClick = canonicalCmd == "click_text" &&
+            operation.snapshot.recipient.any { it.isLetter() } &&
+            !com.example.voicebrainlive.agent.ScreenActionSafetyGate.evaluate("click_text", operation.snapshot.recipient).requiresConfirmation
+        if (direct && (canonicalCmd == "scroll_screen" || simpleClick)) {
+            coroutineContext.ensureActive()
+            if (operation.isCurrent() && store.epoch(session)==epoch &&
+                !com.example.voicebrainlive.notifications.AgentNotificationAudio.screenPrivate(context)) {
+                return operation.perform()
+            }
+        }
         coroutineContext.ensureActive()
         val pending = synchronized(this) {
+            if (operation.snapshot.command in setOf("make_call", "send_sms", "send_messenger", "send_whatsapp")) {
+                store.awaitingReview(session, operation.snapshot)?.let {
+                    return "NEEDS_APPROVAL: ${it.id}. အတည်ပြုရန် နိုတီတစ်ခု ရှိပြီးသားပါ။ Do not retry or ask for voice confirmation."
+                }
+            }
             val record = store.requestIfCurrent(session, operation.snapshot, epoch) ?: return@synchronized null
             operations.entries.removeAll { store.pending(it.key) == null }
             operations[record.id] = operation
@@ -67,7 +101,7 @@ object SensitiveActionGuard {
                 } catch (_: Exception) { /* pending notification remains the entry point */ }
             }
         }
-        return "NEEDS_APPROVAL: ${pending.id}. Preview ကိုကြည့်ပြီး explicit tap ဖြင့် အတည်ပြုပါ။"
+        return "NEEDS_APPROVAL: ${pending.id}. ဖုန်းပေါ်က အတည်ပြုရန် နိုတီကို နှိပ်ပြီး စစ်ပေးပါ။ Do not retry or ask for voice confirmation."
     }
 
     internal suspend fun executeApproved(context: Context, id: String, shown: ActionSnapshot, lease: ApprovalUiLease.Lease? = null): String {

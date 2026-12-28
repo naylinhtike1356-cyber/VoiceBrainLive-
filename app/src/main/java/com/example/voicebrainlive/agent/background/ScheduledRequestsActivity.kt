@@ -53,9 +53,15 @@ internal class ScheduledRequestsPanel(private val activity: AppCompatActivity) :
     private val permission=activity.registerForActivityResult(ActivityResultContracts.RequestPermission()){reload()}
     fun attach(body: LinearLayout) {
         repo=ScheduledRequestGraph.repository(this)
-        status=ConnectedUi.text(this,"").apply{tag="requests_status"};body.addView(status)
+        status=ConnectedUi.text(this,"",16f).apply{
+            tag="requests_status"
+            setBackgroundResource(com.example.voicebrainlive.R.drawable.bg_timer_surface)
+            setPadding(dp(20),dp(18),dp(20),dp(18))
+            setTextColor(android.graphics.Color.WHITE)
+            layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)}
+        };body.addView(status)
         status.accessibilityLiveRegion=android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
-        body.addView(button("+ အလုပ်သစ်","requests_add"){form()})
+        body.addView(button("＋   App  ·  သီချင်း  ·  AI မူကြမ်း","requests_add"){form()})
         val tools = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; visibility=android.view.View.GONE }
         body.addView(button("မှတ်တမ်းနှင့် ဆက်တင်","requests_tools") {
             tools.visibility=if(tools.visibility==android.view.View.VISIBLE)android.view.View.GONE else android.view.View.VISIBLE
@@ -64,7 +70,7 @@ internal class ScheduledRequestsPanel(private val activity: AppCompatActivity) :
         tools.addView(button("Agent လုပ်ဆောင်မှု မှတ်တမ်း","requests_agent_activity") {
             startActivity(Intent(activity,com.example.voicebrainlive.agent.brain.AgentActivityInboxActivity::class.java))
         })
-        tools.addView(button("Notion အကျဉ်းချုပ်","requests_notion"){form(true)})
+        body.addView(button("Notion အကျဉ်းချုပ်  →","requests_notion"){form(true)})
         tools.addView(button("အသိပေးချက် ခွင့်ပြုရန်","requests_permission"){
             if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,packageName))
@@ -100,7 +106,11 @@ internal class ScheduledRequestsPanel(private val activity: AppCompatActivity) :
     ).apply {
         text=label;tag=key;contentDescription=label;isAllCaps=false
         if(key=="requests_add")contentDescription=getString(com.example.voicebrainlive.R.string.hub_schedule_description)
-        minHeight=dp(48);cornerRadius=dp(16)
+        minHeight=dp(52);cornerRadius=dp(16)
+        if(key=="requests_add"){
+            backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#93E7D9"))
+            setTextColor(android.graphics.Color.parseColor("#0D3036"))
+        }
         layoutParams=LinearLayout.LayoutParams(-1,-2)
         setOnClickListener{action()}
     }
@@ -157,8 +167,7 @@ internal class ScheduledRequestsPanel(private val activity: AppCompatActivity) :
                         tag="requests_card_${r.id}"
                         orientation=LinearLayout.VERTICAL
                         setPadding(dp(16),dp(12),dp(16),dp(12))
-                        setBackgroundResource(com.example.voicebrainlive.R.drawable.bg_card)
-                        backgroundTintList=android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(this,com.google.android.material.R.attr.colorSurface))
+                    setBackgroundResource(com.example.voicebrainlive.R.drawable.bg_automation_panel)
                         layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)}
                     }
                     card.addView(ConnectedUi.text(this@ScheduledRequestsPanel,r.objective,17f))
@@ -210,7 +219,7 @@ internal class ScheduledRequestsPanel(private val activity: AppCompatActivity) :
                 }
             }
     }
-    private fun form(presetBrief:Boolean=false){
+    fun form(presetBrief:Boolean=false, objectiveText:String=""){
         if(busy)return;val lease=owner?:return
         val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         val objective=ConnectedUi.input(this,"ဘာလုပ်ခိုင်းချင်ပါသလဲ","request_objective",1000)
@@ -235,6 +244,10 @@ internal class ScheduledRequestsPanel(private val activity: AppCompatActivity) :
                 .setItems(apps.map{it.second}.toTypedArray()){_,i->selected=apps[i];app.text=apps[i].second}.show()
         }
         val calendar=Calendar.getInstance().apply{add(Calendar.MINUTE,5);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}
+        if(objectiveText.isNotEmpty()){
+            kinds.setSelection(RequestKind.AI_GOAL.ordinal)
+            objective.setText(objectiveText)
+        }
         if(presetBrief){
             kinds.setSelection(RequestKind.NOTION_BRIEF.ordinal);objective.setText("မနက် ၈ နာရီ Notion အလုပ်များကို မြန်မာလို အကျဉ်းချုပ်ပြင်ရန်")
             calendar.set(Calendar.HOUR_OF_DAY,8);calendar.set(Calendar.MINUTE,0)

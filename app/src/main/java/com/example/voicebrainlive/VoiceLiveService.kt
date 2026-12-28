@@ -121,6 +121,7 @@ class VoiceLiveService : Service() {
     private var isNotificationSession = false
     private var currentProactiveType: String? = null
     private var isNotificationReplyExecuted = false
+    @Volatile private var replyReview: String? = null
     private var notificationReplyAuthorized = false
     private var isNotificationAnnouncementCompleted = false
     private var hasUserSpokenInNotificationSession = false
@@ -234,6 +235,9 @@ class VoiceLiveService : Service() {
                     isStartedFromPowerButton = intent.getBooleanExtra("EXTRA_POWER_BUTTON", false)
                 }
                     if (intent.hasExtra("proactive_message")) {
+                        if (replyReview?.let { com.example.voicebrainlive.commands.SensitiveActionGuard.reviewing(it) } == true)
+                            return START_NOT_STICKY
+                        replyReview = null
                         val rawMsg = intent.getStringExtra("proactive_message") ?: ""
                         val type = intent.getStringExtra("proactive_type")
                         currentNotifApp = intent.getStringExtra("extra_app_label") ?: ""
@@ -547,7 +551,6 @@ class VoiceLiveService : Service() {
                         }
                     }
 
-                    isNotificationReplyExecuted = true
                     notificationReplyAuthorized = false
                 } else {
                     // Manual user session
@@ -576,6 +579,12 @@ class VoiceLiveService : Service() {
                 "FAILED: ${e.message}"
             }
 
+            if (isNotificationSession && cmd in replyCmds && result.startsWith("NEEDS_APPROVAL: ")) {
+                replyReview = result.substringAfter("NEEDS_APPROVAL: ").substringBefore('.')
+                isNotificationReplyExecuted = true
+                audioRecorder?.stop()
+                scheduleNotificationAutoClose(1500L)
+            }
             // Speak battery / wifi status
             if (cmd in listOf("get_battery_status", "get_wifi_status", "get_bluetooth_status")) {
                 VoiceLiveServiceManager.listener?.speakResultWithTTS(result)
@@ -621,6 +630,11 @@ class VoiceLiveService : Service() {
     private fun scheduleNotificationAutoClose(delayMs: Long) {
         cancelSilenceTimeout()
         silenceTimeoutRunnable = Runnable {
+            // Closing the voice executor invalidates its approvals. Keep it alive without recording.
+            if (replyReview?.let { com.example.voicebrainlive.commands.SensitiveActionGuard.reviewing(it) } == true) {
+                silenceTimeoutRunnable?.let { mainHandler.postDelayed(it, 1000L) }
+                return@Runnable
+            }
             if (audioPlayer?.isActuallySpeaking() == true || TtsUnifiedInterface.isAnyInstanceSpeaking() == true) {
                 Log.d(TAG, "Audio playback still in progress, extending auto-close check...")
                 mainHandler.postDelayed(silenceTimeoutRunnable!!, 1000L)
@@ -663,6 +677,12 @@ class VoiceLiveService : Service() {
     private fun setupClientCallbacks() {
 
         val client = geminiClient ?: return
+        client.notificationRecipient = { cmd ->
+            currentNotifSender.takeIf {
+                isNotificationSession && it.isNotBlank() && !isNotificationReplyExecuted &&
+                    com.example.voicebrainlive.notifications.NotificationReading.replyTool(currentNotifPkg) == cmd
+            }
+        }
         // Manual conversation only. Notification sessions cannot arm/persist agent proposals.
         if (!isNotificationSession) client.agentFactory = { session, current, display ->
             com.example.voicebrainlive.agent.brain.AndroidConversationAgent.create(this, session, { current() && !isNotificationSession }, display)
@@ -830,7 +850,7 @@ class VoiceLiveService : Service() {
                         "တော်ပြီ", "တော်ပါပြီ", "ကျေးဇူး", "မပြောတော့ဘူး",
                         "no", "cancel", "stop", "close", "done"
                     )
-                    if (dismissPhrases.any { lower.contains(it) }) {
+                    if (lower.trimEnd('။', '.', '!') in dismissPhrases) {
                         Log.d(TAG, "Notification session dismissed by user speech")
                         scheduleNotificationAutoClose(300L)
                     } else {
@@ -881,7 +901,7 @@ class VoiceLiveService : Service() {
 
             if (isNotificationSession) {
                 if (isNotificationReplyExecuted) {
-                    // Reply was sent and confirmation ("ပို့ပေးလိုက်ပါပြီ") finished speaking
+                    // An Android preview is pending. No delivery has been reported.
                     scheduleNotificationAutoClose(1000L)
                 } else {
                     // Announcement completed - stay quiet, listen attentively, and wait
@@ -1016,7 +1036,7 @@ class VoiceLiveService : Service() {
                 micRestartJob?.cancel()
                 micRestartJob = serviceScope.launch {
                     delay(1500L * micRestartAttempts)
-                    if (!isServiceDestroyed && audioRecorder?.isRecording() != true) {
+                    if (!isServiceDestroyed && replyReview == null && audioRecorder?.isRecording() != true) {
                         startAudioRecorder()
                     }
                 }
@@ -1403,9 +1423,9 @@ class VoiceLiveService : Service() {
                 "Voice Assistant Active"
             }
             val contentText = if (agentState.isRunning) {
-                "လုပ်ဆောင်နေသည်: ${agentState.goal.take(40)} (ရပ်ရန် နှိပ်ပါ)"
+                "အလုပ်လုပ်နေပါတယ်။ ရပ်ချင်ရင် အောက်က ရပ် ခလုတ်ကို နှိပ်ပါ။"
             } else {
-                "နိုတီကုဒ် နှိပ်ပြီး controller ဖွင့်ရန်"
+                "အသံအကူ ဖွင့်ထားပါတယ်။ ထိန်းချုပ်ခလုတ်တွေ ကြည့်ချင်မှ နှိပ်ပါ။"
             }
 
             val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
@@ -1413,6 +1433,9 @@ class VoiceLiveService : Service() {
                 .setContentText(contentText)
                 .setSmallIcon(R.drawable.ic_live_waves)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setOngoing(true)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setContentIntent(pendingIntent)

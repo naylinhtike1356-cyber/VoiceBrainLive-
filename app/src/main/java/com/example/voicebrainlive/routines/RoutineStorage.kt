@@ -209,10 +209,31 @@ object RoutineStorage {
 
     @Synchronized
     internal fun storePlayer(context: Context, item: RoutineItem): RoutineItem? {
-        val items = load(context)
         if (item.type != TimedMusic.TYPE || item.sleepTimerMinutes !in 1..180) return null
+        return storeChecked(context, item)
+    }
+
+    @Synchronized
+    internal fun storeGoal(context: Context, item: RoutineItem, original: RoutineItem?): RoutineItem? {
+        if (item.type != GoalPlan.TYPE || GoalPlan.decode(item.actionsSequence) == null ||
+            item.hour !in 0..23 || item.minute !in 0..59 || (item.id > 0 && getById(context, item.id) != original)) return null
+        val phrase = normalizeTrigger(item.triggerPhrase)
+        if (phrase.isNotEmpty() && load(context).any { it.id != item.id && normalizeTrigger(it.triggerPhrase) == phrase }) return null
+        return storeChecked(context, item)?.also { reports(context).edit().remove(it.id.toString()).apply() }
+    }
+
+    private fun reports(context: Context) = context.getSharedPreferences("automation_last_report", Context.MODE_PRIVATE)
+    @Synchronized internal fun recordReport(context: Context, item: RoutineItem, text: String) {
+        if (getById(context, item.id)?.actionsSequence == item.actionsSequence) {
+            reports(context).edit().putString(item.id.toString(), text.take(900)).apply()
+        }
+    }
+    internal fun report(context: Context, id: Int) = reports(context).getString(id.toString(), null)
+
+    private fun storeChecked(context: Context, item: RoutineItem): RoutineItem? {
+        val items = load(context)
         val index = items.indexOfFirst { it.id == item.id }
-        if (item.id > 0 && (index < 0 || items[index].type != TimedMusic.TYPE)) return null
+        if (item.id > 0 && (index < 0 || items[index].type != item.type)) return null
         if (index < 0 && items.size >= MAX_ROUTINES) return null
         val saved = if (index < 0) item.copy(id = nextId(context, items)) else item
         if (index < 0) items.add(saved) else items[index] = saved
@@ -244,12 +265,14 @@ object RoutineStorage {
 
     @Synchronized
     fun clearAll(context: Context) {
+        reports(context).edit().clear().apply()
         AtomicFile(getFile(context)).delete()
         Log.d("RoutineStorage", "clearAll")
     }
 
     @Synchronized
     fun delete(context: Context, id: Int) {
+        reports(context).edit().remove(id.toString()).apply()
         val items = load(context).filter { it.id != id }
         save(context, items)
         Log.d("RoutineStorage", "delete: id=$id")

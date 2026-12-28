@@ -22,15 +22,11 @@ internal object TimedMusic {
     }
 
     private val rejected = Regex("""[?？"“”\n\r;]|မဖွင့်|မပိတ်|မလုပ်|မရပ်|လား|မနက်ဖြန်|\b(?:never|not|tomorrow|don't)\b""")
-    private val numbers = mapOf("တစ်ရာ" to "100", "ခြောက်ဆယ်" to "60", "လေးဆယ့်ငါး" to "45",
-        "သုံးဆယ်" to "30", "နှစ်ဆယ်" to "20", "ဆယ့်ငါး" to "15", "ဆယ့်တစ်" to "11", "ဆယ့်နှစ်" to "12", "ဆယ်" to "10", "တစ်" to "1",
-        "နှစ်" to "2", "သုံး" to "3", "လေး" to "4", "ငါး" to "5", "ခြောက်" to "6",
-        "ခုနစ်" to "7", "ရှစ်" to "8", "ကိုး" to "9")
     private val play = Regex("""(?:အိပ်ရာဝင်)?သီချင်း(?:လေး)?(?:ကို)?ဖွင့်(?:ပေး)?(?:ပြီး(?:တော့)?|ပီး(?:တော့)?)?([0-9]{1,3})(မိနစ်|နာရီ)(?:လောက်)?(?:ကြာရင်|ပြည့်ရင်|အကြာမှာ|နေရင်|ကြာပြီးရင်|ကြာပီးရင်|ကြာမှ|ပြီးရင်|ပီးရင်)?(?:သီချင်း)?(?:ပြန်)?(?:ပိတ်|ရပ်)(?:ထား)?""")
     private val durationFirst = Regex("""သီချင်း(?:ကို)?([0-9]{1,3})(မိနစ်|နာရီ)(?:လောက်)?(?:ကြာ)?ဖွင့်(?:ပေး)?(?:(?:ပြီး|ပီး)(?:ရင်)?(?:ပြန်)?(?:ပိတ်|ရပ်))?""")
     private val english = Regex("""(?:(.{1,60}?)\s+)?play (?:my |local )?music for ([0-9]{1,3}) (mins?|minutes?|hours?)(?: (?:and |then )?(?:stop|pause))?""")
     private val repeats = Regex("""နေ့တိုင်း|နေ့စဉ်|တိုင်း|ရုံးဖွင့်ရက်|အလုပ်ရက်|စနေတနင်္ဂနွေ|တနင်္|အင်္ဂါ|ဗုဒ္ဓဟူး|ကြာသပတေး|သောကြာ|စနေ|daily|every|weekday|weekend|mon|tue|wed|thu|fri|sat|sun""")
-    fun parse(raw: String, usual: Int = 15): Plan? {
+    fun parse(raw: String, usual: Int = 15, now: java.time.LocalTime = java.time.LocalTime.now()): Plan? {
         if (raw.length !in 1..200) return null
         var s = RoutineStorage.normalizeTrigger(raw).replace("သိချင်း","သီချင်း").replace("သီးချင်း","သီချင်း")
             .replace("မီနစ်","မိနစ်").map { if (it in '၀'..'၉') '0' + (it - '၀') else it }.joinToString("")
@@ -46,15 +42,22 @@ internal object TimedMusic {
             val pos = s.indexOf("သီချင်း")
             if (pos < 0) return null
             s = s.removeSuffix("နော်").trim().replace(Regex("""(?:ပေးပါ|ပေး|လိုက်ပါ|ပါ)$"""), "").trim()
-            for ((word, digit) in numbers) s = s.replace(Regex("$word(?= *(?:မိနစ်|နာရီ))"), digit)
+            s = SpokenTime.normalize(s.replace(Regex(""" +(?=မိနစ်|နာရီ)"""),""))
             prefix = s.substringBefore("သီချင်း").trim().removeSuffix("အိပ်ရာဝင်").trim()
-            val body = s.substring(s.indexOf("သီချင်း")).replace(" ", "").replace("၊","")
+            val body = SpokenTime.normalize(s.substring(s.indexOf("သီချင်း")).replace(" ", "").replace("၊",""))
+                .replace("ဖွင့်ပေးပြီးတော့","ဖွင့်ပြီး").replace("ကြာတဲ့အခါ","ကြာရင်")
+                .replace("အလိုအလျောက်","").replace("ပြန်ပိတ်လိုက်","ပြန်ပိတ်")
             val m = play.matchEntire(body) ?: durationFirst.matchEntire(body)
             if (m != null) minutes = m.groupValues[1].toInt() * if (m.groupValues[2] == "နာရီ") 60 else 1
             else {
                 val until = Regex("""သီချင်း(?:ကို)?ဖွင့်(?:ပြီး|ပီး)(.+?)(?:မှာ)?(?:ပြန်)?ပိတ်""").matchEntire(body) ?: return null
-                val start = RoutineTime.parse(prefix) ?: return null
-                val end = RoutineTime.parse(until.groupValues[1]) ?: return null
+                val explicitEnd = until.groupValues[1]
+                if (':' !in explicitEnd && "နာရီ" !in explicitEnd) return null
+                val start = if (prefix in setOf("", "အခု", "ယခု")) {
+                    if (':' !in explicitEnd && !Regex("^(?:မနက်|နံနက်|ညနေ|နေ့လယ်|ည)").containsMatchIn(explicitEnd)) return null
+                    RoutineTime(now.hour, now.minute, RoutineTime.DAILY)
+                } else RoutineTime.parse(prefix) ?: return null
+                val end = RoutineTime.parse(explicitEnd) ?: return null
                 minutes = ((end.hour - start.hour) * 60 + end.minute - start.minute + 1440) % 1440
             }
         }

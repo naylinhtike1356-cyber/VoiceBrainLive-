@@ -124,6 +124,11 @@ object ActionDispatcher {
 
     fun cleanReplyMessage(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
+        val precise = Regex("""^(?:သူ့(?:ကို|ဆီကို|ဆီ)\s*)?(.+?)\s*လို့\s*(?:စာ)?ပြန်(?:ပို့|ပြော|ရေး)?(?:ပေး|လိုက်)?(?:ပါ)?(?:နော်)?[။.!]?$""")
+        precise.matchEntire(raw.trim())?.let {
+            return it.groupValues[1].trim().trim('"','“','”').takeIf(String::isNotBlank)
+        }
+        if (Regex("""^(?:စာ)?ပြန်(?:ပို့|ပြော|ရေး)?(?:ပေး|လိုက်)?(?:ပါ)?[။.!]?$""").matches(raw.trim())) return null
         var msg = raw.trim().trim('"', '\'', '“', '”').trim()
 
         val suffixes = listOf(

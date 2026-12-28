@@ -11,6 +11,8 @@ import com.example.voicebrainlive.commands.MacroLeaf
 import com.example.voicebrainlive.commands.MacroLeafRisk
 import com.example.voicebrainlive.commands.MacroOutcomeStatus
 import com.example.voicebrainlive.routines.RoutineStorage
+import com.example.voicebrainlive.routines.GoalPlan
+import com.example.voicebrainlive.routines.GoalExecution
 import com.example.voicebrainlive.routines.AutomationExecutionLedger
 import com.example.voicebrainlive.commands.renderLegacy
 import com.example.voicebrainlive.weather.WeatherNarrative
@@ -51,6 +53,16 @@ class AutomationCommandRunner(private val context: Context) {
 
     suspend fun run(item: RoutineStorage.RoutineItem): String = if (item.type == com.example.voicebrainlive.routines.TimedMusic.TYPE) {
         com.example.voicebrainlive.routines.TimedMusic.playNow(context, item)
+    } else if (item.type == GoalPlan.TYPE) {
+        val report = GoalExecution.execute(context, item.actionsSequence) { command, value ->
+            CommandSafetyPolicy.classify(command) == CommandSafetyPolicy.Classification.SAFE &&
+                verification.dispatch(MacroLeaf(command, null, value, MacroLeafRisk.SAFE)) {
+                    executor.executeAsync(command, null, value)
+                }.status == MacroOutcomeStatus.VERIFIED
+        }
+        AutomationExecutionLedger.record(context, item.id, AutomationExecutionLedger.classify(report))
+        if (item.id > 0) RoutineStorage.recordReport(context, item, report)
+        report
     } else run(
         type = item.type, message = item.message, musicQuery = item.musicQuery,
         ringerMode = item.ringerMode, volumePercent = item.volumePercent,

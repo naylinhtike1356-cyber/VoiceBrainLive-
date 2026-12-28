@@ -33,7 +33,7 @@ object AutomationApprovalNotification {
         val notification = NotificationCompat.Builder(app, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("Voice Brain — အတည်ပြုချက်လိုအပ်သည်")
-            .setContentText("Open to review the complete action and explicitly approve")
+            .setContentText("အသေးစိတ်စစ်ပြီး အတည်ပြုရန် သို့မဟုတ် ပယ်ဖျက်ရန် နှိပ်ပါ။")
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

@@ -52,10 +52,15 @@ private class GeminiNarrationVoice(c:Context,scope:CoroutineScope):NarrationVoic
 internal object AgentNotificationAudio {
     val queue=AnnouncementQueue({SystemClock.elapsedRealtime()})
     const val CHANNEL="agent_notification_native_audio_v1"
+    // Samsung can turn the display off well before the credential lock timeout.
+    fun screenPrivate(c: Context): Boolean =
+        !c.getSystemService(PowerManager::class.java).isInteractive ||
+            c.getSystemService(KeyguardManager::class.java).isDeviceLocked
+    private fun needsUnlock(c:Context) = screenPrivate(c) && !NativeAgentSettings.allowLocked(c)
     fun submit(c:Context,key:String,pkg:String,app:String,title:String,text:String) {
         if(!NativeAgentSettings.enabled(c)){NativeAgentSettings.status(c,"OFF");return}
         val a=queue.offer(key,pkg,app,title,text,SettingsActivity.getSelectedNotificationApps(c).toSet())?:return
-        if((c.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked){
+        if(needsUnlock(c)){
             NativeAgentSettings.status(c,"UNLOCK_REQUIRED");reviewNotice(c,a.id);return
         }
         startReviewed(c,a.id)
@@ -63,13 +68,13 @@ internal object AgentNotificationAudio {
     fun startReviewed(c:Context,id:String){
         if(!NativeAgentSettings.enabled(c)||queue.peek(id)==null)return
         if(!visible(c)){NativeAgentSettings.status(c,"NOTIFICATIONS_UNAVAILABLE");return}
-        if((c.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked){NativeAgentSettings.status(c,"UNLOCK_REQUIRED");return}
+        if(needsUnlock(c)){NativeAgentSettings.status(c,"UNLOCK_REQUIRED");return}
         try{c.startForegroundService(Intent(c,AgentNotificationAudioService::class.java).putExtra("ticket",id))}
         catch(_:Exception){NativeAgentSettings.status(c,"OS_START_BLOCKED");reviewNotice(c,id)}
     }
     fun current(c:Context,a:Announcement):Boolean=NativeAgentSettings.enabled(c)&&
         a.packageName in SettingsActivity.getSelectedNotificationApps(c)&&
-        !(c.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked&&
+        !needsUnlock(c)&&
         ((c.applicationContext as? NarrationHost)?.notificationCurrent(a)
             ?: UnifiedNotificationListenerService.isAnnouncementCurrent(a.key,a.packageName,a.title,a.text))
     fun removed(key:String){queue.removed(key)}
@@ -87,7 +92,8 @@ internal object AgentNotificationAudio {
             NotificationManagerCompat.from(c).notify("agent_audio_$id",1,NotificationCompat.Builder(c,CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("အသိပေးစာကို AI အသံဖြင့် ဖတ်ရန်")
                 .setContentText("ဖုန်းဖွင့်ပြီး နှိပ်ပါ။ မကြာမီ အလိုအလျောက် သက်တမ်းကုန်မည်။")
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setContentIntent(open).setAutoCancel(true).build())
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setTimeoutAfter(120_000L)
+                .setContentIntent(open).setAutoCancel(true).build())
         }catch(_:Exception){NativeAgentSettings.status(c,"NOTIFICATIONS_UNAVAILABLE")}
     }
     fun statusText(code:String)=when(code){

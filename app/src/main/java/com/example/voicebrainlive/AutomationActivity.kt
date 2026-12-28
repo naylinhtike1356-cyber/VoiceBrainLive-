@@ -28,6 +28,8 @@ import com.example.voicebrainlive.routines.RoutineStorage
 import com.example.voicebrainlive.routines.RoutineScheduler
 import com.example.voicebrainlive.routines.TimedMusic
 import com.example.voicebrainlive.routines.MusicPanel
+import com.example.voicebrainlive.routines.GoalComposer
+import com.example.voicebrainlive.routines.GoalPlan
 import com.example.voicebrainlive.usecases.AutomationCommandRunner
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -47,6 +49,13 @@ class AutomationActivity : AppCompatActivity() {
     private var selectedTab = 0
     private var resumed = false
     private val musicPanel = MusicPanel(this) { if (selectedTab == 1) loadAgentTasks() }
+    private val composer = GoalComposer(this, saved = {
+        binding.hubTabs.getTabAt(1)?.select()
+        selectTab(1)
+    }, handoff = { text ->
+        binding.hubTabs.getTabAt(2)?.select()
+        scheduled.form(objectiveText = text)
+    })
 
     sealed class AgentItem {
         data class Routine(val item: RoutineStorage.RoutineItem) : AgentItem()
@@ -66,6 +75,10 @@ class AutomationActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         musicPanel.bind(binding)
+        binding.btnGoal.setOnClickListener { composer.open() }
+        binding.btnConditions.setOnClickListener {
+            startActivity(android.content.Intent(this, com.example.voicebrainlive.routines.ConditionActivity::class.java))
+        }
         binding.btnAddAutomation.setOnClickListener { showCreateDialog() }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
@@ -110,6 +123,11 @@ class AutomationActivity : AppCompatActivity() {
                 }
             },
             onToggle = { item, checked ->
+                if (item.type == GoalPlan.TYPE && checked && item.onceAt in 1L..System.currentTimeMillis()) {
+                    composer.open(item)
+                    loadAgentTasks()
+                    return@AgentTaskAdapter
+                }
                 if (item.type == TimedMusic.TYPE && checked && item.onceAt in 1L..System.currentTimeMillis()) {
                     musicPanel.edit(item)
                     loadAgentTasks()
@@ -126,7 +144,8 @@ class AutomationActivity : AppCompatActivity() {
         binding.recyclerAutomation.layoutManager = LinearLayoutManager(this)
         binding.recyclerAutomation.adapter = adapter
 
-        val restored = savedInstanceState?.getInt("hub_tab", 0)?.coerceIn(0, 2) ?: 0
+        val restored = savedInstanceState?.getInt("hub_tab", 0)?.coerceIn(0, 2)
+            ?: if (intent.getBooleanExtra("review_routines", false)) 1 else 0
         binding.hubTabs.getTabAt(restored)?.select()
         selectTab(restored)
     }
@@ -228,6 +247,7 @@ class AutomationActivity : AppCompatActivity() {
             Toast.makeText(this@AutomationActivity, "⚡ '${item.name.ifBlank { item.type }}' လုပ်ဆောင်နေပါသည်...", Toast.LENGTH_SHORT).show()
             val runner = AutomationCommandRunner(this@AutomationActivity)
             val res = runner.run(item)
+            if (selectedTab == 1) loadAgentTasks()
             val feedback = com.example.voicebrainlive.commands.CommandResultFormatter.format(res)
                 .ifBlank { "ထပ်ဆောင်းလုပ်ဆောင်ချက် မရှိပါ။" }
             AlertDialog.Builder(this@AutomationActivity)
@@ -398,6 +418,7 @@ class AutomationActivity : AppCompatActivity() {
     }
 
     private fun showEditDialog(item: RoutineStorage.RoutineItem) {
+        if (item.type == GoalPlan.TYPE) { composer.open(item); return }
         if (item.type == TimedMusic.TYPE) { musicPanel.edit(item); return }
         showCreateDialogInternal(item, isEdit = true)
     }
@@ -418,6 +439,7 @@ class AutomationActivity : AppCompatActivity() {
         val tvSleepTimerLabel = view.findViewById<TextView>(R.id.tvSleepTimerLabel)
         val etMessage = view.findViewById<EditText>(R.id.etMessage)
         val etActions = view.findViewById<EditText>(R.id.etRoutineActions)
+        com.example.voicebrainlive.routines.GoalConversion.attach(etActions)
         val tvMessageLabel = view.findViewById<TextView>(R.id.tvMessageLabel)
         val etReminderMinutesBefore = view.findViewById<EditText>(R.id.etReminderMinutesBefore)
         val etReminderText = view.findViewById<EditText>(R.id.etReminderText)
@@ -811,6 +833,13 @@ class AutomationActivity : AppCompatActivity() {
 
                     // Action Badges
                     val badges = mutableListOf<String>()
+                if (r.type == GoalPlan.TYPE) {
+                    holder.tvIcon.text = "↳"
+                    GoalPlan.decode(r.actionsSequence)?.let { draft ->
+                        badges += draft.steps.joinToString("  →  ") { it.label() }
+                    }
+                    RoutineStorage.report(ctx, r.id)?.let { badges += "\n\n$it" }
+                }
                     if (r.ringerMode.isNotBlank()) {
                         badges.add(when (r.ringerMode.lowercase()) {
                             "silent" -> "🔇 အသံတိတ်"

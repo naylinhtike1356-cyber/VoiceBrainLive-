@@ -54,6 +54,30 @@ class AgentNotificationAudioServiceTest {
             .get().also{it.onStartCommand(Intent(app,AgentNotificationAudioService::class.java).putExtra("ticket",a.id),0,1)}
     }
     private suspend fun until(done:()->Boolean){withTimeout(20_000){while(!done()){Shadows.shadowOf(Looper.getMainLooper()).idle();delay(10)}}}
+    @Test fun screenOffNeedsSeparateConsentAndRevocationStopsDelivery() = runBlocking {
+        val keyguard = Shadows.shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
+        keyguard.setIsDeviceLocked(false)
+        Shadows.shadowOf(app.getSystemService(android.os.PowerManager::class.java)).setIsInteractive(false)
+        try {
+            val a = AgentNotificationAudio.queue.offer("source-key","selected.app","Test App","Test","Hello",setOf("selected.app"))!!
+            assertFalse(AgentNotificationAudio.current(app,a))
+            assertTrue(NativeAgentSettings.setEnabled(app,true,NativeAgentSettings.binding(app),true))
+            assertTrue(AgentNotificationAudio.current(app,a))
+            keyguard.setIsDeviceLocked(true)
+            assertTrue(AgentNotificationAudio.current(app,a))
+            AgentNotificationAudio.queue.clear()
+            start()
+            until { app.recorded.sent.isNotEmpty() }
+            assertTrue(NativeAgentSettings.setEnabled(app,true,NativeAgentSettings.binding(app)))
+            assertFalse(AgentNotificationAudio.current(app,a))
+            ShadowSystemClock.advanceBy(Duration.ofMillis(600))
+            until { NativeAgentSettings.status(app)=="REVOKED" }
+            assertEquals(1,app.recorded.connections)
+        } finally {
+            keyguard.setIsDeviceLocked(false)
+            Shadows.shadowOf(app.getSystemService(android.os.PowerManager::class.java)).setIsInteractive(true)
+        }
+    }
     @Test fun recordedAnnouncementUsesNoMicrophoneAndStopsWithoutFollowup()=runBlocking{
         val service=start();until{app.recorded.sent.isNotEmpty()}
         assertEquals(1,app.recorded.connections);assertTrue(app.recorded.sent.single().contains("မြန်မာ စမ်းသပ်စာ"))

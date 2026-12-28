@@ -97,6 +97,8 @@
         <activity android:name=".agent.background.ScheduledAgentTasksActivity" android:exported="false" />
         <activity android:name=".agent.background.ScheduledRequestsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".agent.proactive.ProactiveRulesActivity" android:exported="false" />
+        <activity android:name=".routines.ConditionActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <receiver android:name=".routines.ConditionBoundary" android:exported="false" />
         <activity android:name=".agent.notion.NotionProfilesActivity" android:exported="false" />
         <activity android:name=".agent.connected.ConnectedAgentActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".agent.connected.ConnectedSettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />

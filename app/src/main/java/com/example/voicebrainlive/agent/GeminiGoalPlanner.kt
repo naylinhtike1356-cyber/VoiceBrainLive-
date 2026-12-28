@@ -329,6 +329,23 @@ class GeminiGoalPlanner(
         return parseNextActionResponse(rawResponse)
     }
 
+    /** Draft only. The caller separately parses time and asks the user to review every step. */
+    internal fun draftAutomation(text: String, key: String): com.example.voicebrainlive.routines.GoalPlan.Draft? {
+        if (key.isBlank() || text.length !in 1..400) return null
+        val prompt = """
+            Translate a Burmese or English request into a JSON array of 1-12 strings in execution order.
+            Allowed strings: get_current_time, get_current_date, get_battery_status, get_wifi_status,
+            storage (free space), volume (read), set_volume:N (0-100 percent), set_focus_mode:N (1-180 minutes),
+            end_focus_mode, set_ringer_silent, set_ringer_normal, set_ringer_vibrate.
+            Optional first step battery_below:N (1-100) only if explicitly conditional on battery below N percent.
+            Return [] for schedules, delays, unsupported steps, uncertainty, negation, or missing arguments.
+            Do not omit or add actions. No markdown. Request: ${com.google.gson.JsonPrimitive(text)}
+        """.trimIndent()
+        val raw = postJson(key, buildGenerateContentRequest(prompt)) ?: return null
+        val json = extractGeminiText(raw) ?: return null
+        return com.example.voicebrainlive.routines.GoalPlan.fromModel(stripMarkdownFences(json))
+    }
+
     private fun postJson(apiKey: String, body: String): String? {
         if (model == "local" || model !in com.example.voicebrainlive.gemini.AssistantOptions.planners) return null
         val headers = mapOf(

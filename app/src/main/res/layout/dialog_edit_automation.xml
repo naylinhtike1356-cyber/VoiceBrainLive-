@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/assistant_surface"
+    android:background="?attr/colorSurface"
     android:fillViewport="true"
     android:overScrollMode="ifContentScrolls">
 
@@ -20,7 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="အော်တိုမေးရှင်း သတ်မှတ်ရန်"
-            android:textColor="@color/assistant_text"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
             android:fontFamily="sans-serif-medium"
             android:layout_marginBottom="4dp" />
@@ -28,9 +28,9 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="If (အခြေအနေ) နှင့် Then (လုပ်ဆောင်ချက်များ) ကို သတ်မှတ်ပါ"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:text="အချိန်၊ လုပ်စရာနဲ့ ကြိုတင်သတိပေးချက်ကို ရွေးပါ။"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="16dp" />
 
         <!-- Master Switches -->
@@ -49,14 +49,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="အော်တိုမေးရှင်း ဖွင့်ထားမည်"
-                    android:textColor="@color/assistant_text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="14sp"
                     android:fontFamily="sans-serif-medium" />
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="သတ်မှတ်ချိန် သို့မဟုတ် အသံဖြင့်ခေါ်လျှင် လုပ်ဆောင်မည်"
-                    android:textColor="@color/assistant_text_secondary"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="11sp"
                     android:layout_marginTop="2dp" />
             </LinearLayout>
@@ -81,15 +81,15 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Live Agent အသုံးပြုမည်"
-                    android:textColor="@color/assistant_text"
+                    android:text="အသံနဲ့ အသိပေးမယ်"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="14sp"
                     android:fontFamily="sans-serif-medium" />
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="AI ဖြင့် အခြေအနေအရ တုံ့ပြန်လုပ်ဆောင်မည်"
-                    android:textColor="@color/assistant_text_secondary"
+                    android:text="ပိတ်ထားရင် အသံမထွက်ဘဲ ဆောင်ရွက်ပါမယ်"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="11sp"
                     android:layout_marginTop="2dp" />
             </LinearLayout>
@@ -103,8 +103,8 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="အော်တိုမေးရှင်း အချက်အလက်"
-            android:textColor="@color/assistant_primary_light"
+            android:text="01    အမည်နဲ့ ခေါ်မယ့်စကား"
+            android:textColor="?attr/colorPrimary"
             android:textSize="13sp"
             android:fontFamily="sans-serif-medium"
             android:layout_marginBottom="6dp" />
@@ -113,10 +113,10 @@
             android:id="@+id/etRoutineName"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:hint="အမည် (ဥပမာ - အိပ်ရာဝင်ချိန် / အလုပ်ခွင်မုဒ်)"
-            android:textColorHint="@color/assistant_text_muted"
-            android:textColor="@color/assistant_text"
+            android:textColorHint="?android:attr/textColorHint"
+            android:textColor="?attr/colorOnSurface"
             android:paddingHorizontal="14dp"
             android:inputType="textCapSentences"
             android:layout_marginBottom="12dp" />
@@ -125,17 +125,17 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="အသံဖြင့် တိုက်ရိုက်ခေါ်ဆိုရန် စကားစု"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <EditText
             android:id="@+id/etTriggerPhrase"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:hint="ဥပမာ - အလုပ်ဝင်တော့မယ် / အိပ်တော့မယ်"
-            android:textColorHint="@color/assistant_text_muted"
-            android:textColor="@color/assistant_text"
+            android:textColorHint="?android:attr/textColorHint"
+            android:textColor="?attr/colorOnSurface"
             android:paddingHorizontal="14dp"
             android:inputType="text"
             android:layout_marginBottom="14dp" />
@@ -144,8 +144,8 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="စတင်မည့် အခြေအနေ (If Condition)"
-            android:textColor="@color/assistant_primary_light"
+            android:text="02    ဘယ်အချိန်မှာ လုပ်မလဲ"
+            android:textColor="?attr/colorPrimary"
             android:textSize="13sp"
             android:fontFamily="sans-serif-medium"
             android:layout_marginBottom="6dp" />
@@ -154,14 +154,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="အမျိုးအစား"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <Spinner
             android:id="@+id/spinnerType"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:paddingHorizontal="12dp"
             android:layout_marginBottom="12dp" />
 
@@ -169,8 +169,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="စတင်မည့် အချိန် (နာရီ / မိနစ်)"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <LinearLayout
             android:layout_width="match_parent"
@@ -183,26 +183,26 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_edit_text"
+                android:background="@drawable/bg_automation_field"
                 android:inputType="none"
                 android:focusable="false"
                 android:clickable="true"
                 android:hint="နာရီ"
-                android:textColorHint="@color/assistant_text_muted"
-                android:textColor="@color/assistant_text"
+                android:textColorHint="?android:attr/textColorHint"
+                android:textColor="?attr/colorOnSurface"
                 android:paddingHorizontal="16dp" />
             <EditText
                 android:id="@+id/etMinute"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_edit_text"
+                android:background="@drawable/bg_automation_field"
                 android:inputType="none"
                 android:focusable="false"
                 android:clickable="true"
                 android:hint="မိနစ်"
-                android:textColorHint="@color/assistant_text_muted"
-                android:textColor="@color/assistant_text"
+                android:textColorHint="?android:attr/textColorHint"
+                android:textColor="?attr/colorOnSurface"
                 android:paddingHorizontal="16dp" />
         </LinearLayout>
 
@@ -210,27 +210,27 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="ထပ်ခါထပ်ခါ လုပ်ဆောင်မည့် နေ့ရက်များ"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <Spinner
             android:id="@+id/spinnerDay"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:paddingHorizontal="12dp"
             android:layout_marginBottom="16dp" />
         <Button android:id="@+id/btnRoutineDays" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="48dp"
             android:layout_marginBottom="12dp" android:visibility="gone"
-            android:textColor="@color/assistant_primary_light" android:background="@drawable/bg_gem" />
+            android:textColor="?attr/colorPrimary" android:background="@drawable/bg_automation_field" />
 
         <!-- Section: Actions (Then) -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="လုပ်ဆောင်ချက်များ (Then Actions)"
-            android:textColor="@color/assistant_primary_light"
+            android:text="03    ဘာလုပ်မလဲ"
+            android:textColor="?attr/colorPrimary"
             android:textSize="13sp"
             android:fontFamily="sans-serif-medium"
             android:layout_marginBottom="6dp" />
@@ -240,14 +240,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="ဖုန်း အသံမုဒ် (Ringer Mode)"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <Spinner
             android:id="@+id/spinnerRingerMode"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:paddingHorizontal="12dp"
             android:layout_marginBottom="12dp" />
 
@@ -256,17 +256,17 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="မီဒီယာ အသံပမာဏ (Media Volume %)"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <EditText
             android:id="@+id/etVolumePercent"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:hint="ဥပမာ - 50 (မပြောင်းလဲလိုပါက ကွက်လပ်ထားပါ)"
-            android:textColorHint="@color/assistant_text_muted"
-            android:textColor="@color/assistant_text"
+            android:textColorHint="?android:attr/textColorHint"
+            android:textColor="?attr/colorOnSurface"
             android:paddingHorizontal="14dp"
             android:inputType="number"
             android:maxLength="3"
@@ -278,18 +278,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="သီချင်း သို့မဟုတ် အစီအစဉ် ဖွင့်ရန်"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <EditText
             android:id="@+id/etMusicQuery"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minLines="1"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:hint="ဥပမာ - အိပ်ရာဝင်သီချင်း သို့မဟုတ် ပျော်ရွှင်စေမည့် သီချင်း"
-            android:textColorHint="@color/assistant_text_muted"
-            android:textColor="@color/assistant_text"
+            android:textColorHint="?android:attr/textColorHint"
+            android:textColor="?attr/colorOnSurface"
             android:padding="14dp"
             android:inputType="textCapSentences"
             android:layout_marginBottom="12dp" />
@@ -300,14 +300,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="သီချင်း အလိုအလျောက် ပြန်ပိတ်မည့်အချိန် (Sleep Timer)"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <Spinner
             android:id="@+id/spinnerSleepTimer"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:paddingHorizontal="12dp"
             android:layout_marginBottom="12dp" />
 
@@ -317,8 +317,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="ထပ်ဆောင်း ခိုင်းစေချက် / အသံဖြင့် သတိပေးမည့်စာ"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <EditText
             android:id="@+id/etMessage"
@@ -326,10 +326,10 @@
             android:layout_height="wrap_content"
             android:minLines="2"
             android:gravity="top|start"
-            android:background="@drawable/bg_edit_text"
+            android:background="@drawable/bg_automation_field"
             android:hint="ဥပမာ - မနက်ခင်း ရာသီဥတု ပြောပြပေးပါ"
-            android:textColorHint="@color/assistant_text_muted"
-            android:textColor="@color/assistant_text"
+            android:textColorHint="?android:attr/textColorHint"
+            android:textColor="?attr/colorOnSurface"
             android:padding="14dp"
             android:inputType="textCapSentences|textMultiLine"
             android:layout_marginBottom="12dp" />
@@ -340,10 +340,10 @@
             android:layout_height="wrap_content"
             android:minLines="2"
             android:gravity="top|start"
-            android:hint="လုပ်ဆောင်ချက်များ — set_volume:50;media_play;set_music_sleep_timer:30"
-            android:background="@drawable/bg_edit_text"
-            android:textColorHint="@color/assistant_text_muted"
-            android:textColor="@color/assistant_text"
+            android:hint="ဥပမာ  အသံ ၂၀% ထားပြီး အာရုံစိုက် ၂၅ မိနစ်"
+            android:background="@drawable/bg_automation_field"
+            android:textColorHint="?android:attr/textColorHint"
+            android:textColor="?attr/colorOnSurface"
             android:padding="14dp"
             android:inputType="textNoSuggestions|textMultiLine"
             android:layout_marginBottom="12dp" />
@@ -354,8 +354,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="ကြိုတင်သတိပေးချက်"
-            android:textColor="@color/assistant_text_secondary"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp"
             android:layout_marginBottom="4dp" />
         <LinearLayout
             android:layout_width="match_parent"
@@ -368,11 +368,11 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_edit_text"
+                android:background="@drawable/bg_automation_field"
                 android:inputType="number"
                 android:hint="မိနစ် (ဥပမာ 10)"
-                android:textColorHint="@color/assistant_text_muted"
-                android:textColor="@color/assistant_text"
+                android:textColorHint="?android:attr/textColorHint"
+                android:textColor="?attr/colorOnSurface"
                 android:paddingHorizontal="14dp"
                 android:maxLength="3" />
             <EditText
@@ -380,11 +380,11 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="2"
-                android:background="@drawable/bg_edit_text"
+                android:background="@drawable/bg_automation_field"
                 android:inputType="text"
                 android:hint="ကြိုတင်ပြောမည့်စာ"
-                android:textColorHint="@color/assistant_text_muted"
-                android:textColor="@color/assistant_text"
+                android:textColorHint="?android:attr/textColorHint"
+                android:textColor="?attr/colorOnSurface"
                 android:paddingHorizontal="14dp"
                 android:maxLines="1" />
         </LinearLayout>

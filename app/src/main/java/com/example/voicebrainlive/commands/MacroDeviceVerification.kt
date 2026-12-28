@@ -68,6 +68,12 @@ internal class MacroDeviceVerification(private val context: Context) {
     }
 
     suspend fun dispatch(leaf: MacroLeaf, guard: suspend () -> String): MacroLeafResult {
+        if (leaf.risk == MacroLeafRisk.SAFE && leaf.target.isNullOrEmpty() && leaf.value.isNullOrEmpty() &&
+            leaf.command in setOf("get_battery_status", "get_current_time", "get_current_date", "get_wifi_status")) {
+            val value = com.example.voicebrainlive.routines.GoalExecution.read(context, leaf.command)
+            return MacroLeafResult(if (value == null) MacroOutcomeStatus.FAILED else MacroOutcomeStatus.VERIFIED,
+                value ?: "မဖတ်နိုင်ပါ")
+        }
         val verify = try { capture(leaf) } catch (_: Exception) { null }
         val result = OpaqueMacroResults.classify(guard())
         if (result.status in setOf(MacroOutcomeStatus.BLOCKED, MacroOutcomeStatus.WAITING_FOR_APPROVAL, MacroOutcomeStatus.FAILED, MacroOutcomeStatus.OUTCOME_UNKNOWN)) {

@@ -111,7 +111,13 @@ object OfflineCommandMatcher {
                 return Triple("set_alarm", "%02d:%02d".format(java.util.Locale.ROOT, cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE)), null)
             }
         }
-        directAlarm.matchEntire(digits)?.let {
+        val spokenClock = com.example.voicebrainlive.routines.SpokenTime.normalize(digits)
+            .replace("နှိုးစက်လေး","နှိုးစက်")
+            .replace(Regex("စက်ချ(?:ထား)?$"), "စက်ထား")
+            .replace("မနက်ပိုင်း","မနက်").replace("မနက်စောစော","မနက်")
+        if (spokenClock in setOf("နာရီနှိုးစက်ထား","နာရီနှိုးစက်","နှိုးစက်ထား","နိုးစက်ထား"))
+            return Triple("set_alarm",null,null)
+        directAlarm.matchEntire(spokenClock.removePrefix("နာရီနှိုးစက်ကို"))?.let {
             val dayOffset = it.groupValues[1].takeIf { d -> d.isNotBlank() }
             val dayOfWeek = it.groupValues[2].takeIf { d -> d.isNotBlank() }
             val period = it.groupValues[3]; var hour = it.groupValues[4].toInt()

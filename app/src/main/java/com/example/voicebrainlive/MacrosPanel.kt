@@ -101,14 +101,14 @@ internal class MacrosPanel(private val host: Context, private val binding: Activ
         }
 
         val tvLabelSequence = TextView(this).apply {
-            text = "လုပ်ဆောင်မည့် ကွန်မန်ဒ်များ (; ဖြင့် ခွဲပေးပါ):"
+            text = "လုပ်ချင်တာ ရေးပြီး အဆင့်တွေ စစ်ပါ"
             setTextColor(if (ThemeUtils.getTheme(this@MacrosPanel) == "light") Color.BLACK else Color.WHITE)
             textSize = 14f
             setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, 0)
         }
         val etSequence = EditText(this).apply {
             tag = "macro_sequence"
-            hint = "ဥပမာ - set_focus_mode:30;set_ringer_silent"
+            hint = "အသံ ၂၀% ထားပြီး အာရုံစိုက် ၂၅ မိနစ်"
             setTextColor(if (ThemeUtils.getTheme(this@MacrosPanel) == "light") Color.BLACK else Color.WHITE)
             setHintTextColor(Color.GRAY)
             if (isEdit) {
@@ -120,6 +120,7 @@ internal class MacrosPanel(private val host: Context, private val binding: Activ
         container.addView(etName)
         container.addView(tvLabelSequence)
         container.addView(etSequence)
+        com.example.voicebrainlive.routines.GoalConversion.attach(etSequence)
         val preview = TextView(this).apply {
             tag = "macro_step_preview"
             setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, 0)

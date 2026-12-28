@@ -33,6 +33,8 @@ internal object MacroDefinitions {
             "my_schedule", "schedule_today" -> "ယနေ့ အချိန်ဇယား ကြည့်ရန်"
             "get_time", "get_current_time" -> "လက်ရှိအချိန် ကြည့်ရန်"
             "get_date", "get_current_date" -> "ယနေ့ ရက်စွဲ ကြည့်ရန်"
+            "get_battery_status" -> "ဘက်ထရီ စစ်ရန်"
+            "get_wifi_status" -> "Wi-Fi ချိတ်ဆက်မှု စစ်ရန်"
             "open_app" -> "App ဖွင့်ရန်"
             "run_macro" -> "အခြား မက်ခရို ခေါ်ရန်"
             else -> parts[0].trim().replace('_', ' ')
