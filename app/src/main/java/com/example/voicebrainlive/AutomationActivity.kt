@@ -150,94 +150,140 @@ class AutomationActivity : AppCompatActivity() {
         selectTab(restored)
     }
 
+    // Quick launch keeps the original example available alongside every saved variant.
+    private fun chooseMode(kind:String, editing:Boolean, example:()->Unit) {
+        val modes=RoutineStorage.getAll(this).filter { it.type==kind }
+        if (modes.isEmpty()) {example();return}
+        val labels=modes.map { mode ->
+            val minutes=mode.sleepTimerMinutes.takeIf { it>0 }?.let { "  ·  $it မိနစ်" }.orEmpty()
+            mode.name.ifBlank { kind }+"  ·  %02d:%02d".format(mode.hour,mode.minute)+minutes
+        } + if(editing) "＋   နမူနာကနေ အသစ်ဖန်တီးမယ်" else "မူလနမူနာကို စမယ်"
+        AlertDialog.Builder(this).setTitle(if(editing) "ပြင်ချင်တဲ့ မုဒ်" else "အခု စတင်မယ့် မုဒ်")
+            .setItems(labels.toTypedArray()) { _,index ->
+                val mode=modes.getOrNull(index)
+                when {
+                    mode==null -> example()
+                    editing -> showEditDialog(mode)
+                    else -> lifecycleScope.launch {
+                        showQuickModeResult(AutomationCommandRunner(this@AutomationActivity).run(mode))
+                    }
+                }
+            }.show()
+    }
+
     private fun setupQuickModes() {
         // Bedtime Mode
         binding.btnStartBedtime.setOnClickListener {
-            lifecycleScope.launch {
-                Toast.makeText(this@AutomationActivity, "🌙 အိပ်စက်ချိန် မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
-                val runner = AutomationCommandRunner(this@AutomationActivity)
-                showQuickModeResult(runner.runQuickMode("bedtime_mode"))
+            chooseMode("bedtime",false) {
+                lifecycleScope.launch {
+                    Toast.makeText(this@AutomationActivity, "🌙 အိပ်စက်ချိန် မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
+                    val runner = AutomationCommandRunner(this@AutomationActivity)
+                    showQuickModeResult(runner.runQuickMode("bedtime_mode"))
+                }
             }
         }
         binding.btnConfigBedtime.setOnClickListener {
-            showCreateDialogInternal(
-                RoutineStorage.RoutineItem(
-                    id = -1,
-                    name = "အိပ်စက်ချိန် မုဒ် (Bedtime)",
-                    type = "bedtime",
-                    hour = 22,
-                    minute = 30,
-                    musicQuery = "အိပ်ရာဝင်သီချင်း",
-                    triggerPhrase = "အိပ်တော့မယ်",
-                    ringerMode = "silent",
-                    volumePercent = 20,
-                    sleepTimerMinutes = 30
+            chooseMode("bedtime",true) {
+                showCreateDialogInternal(
+                    RoutineStorage.RoutineItem(
+                        id = -1,
+                        name = "အိပ်စက်ချိန် မုဒ် (Bedtime)",
+                        type = "bedtime",
+                        hour = 22,
+                        minute = 30,
+                        musicQuery = "အိပ်ရာဝင်သီချင်း",
+                        triggerPhrase = "အိပ်တော့မယ်",
+                        ringerMode = "silent",
+                        volumePercent = 20,
+                        sleepTimerMinutes = 30
+                    )
                 )
-            )
+            }
         }
 
         // Work Mode
         binding.btnStartWork.setOnClickListener {
-            lifecycleScope.launch {
-                Toast.makeText(this@AutomationActivity, "💼 အလုပ်ခွင် မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
-                val runner = AutomationCommandRunner(this@AutomationActivity)
-                showQuickModeResult(runner.runQuickMode("work_mode"))
+            chooseMode("work",false) {
+                lifecycleScope.launch {
+                    Toast.makeText(this@AutomationActivity, "💼 အလုပ်ခွင် မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
+                    val runner = AutomationCommandRunner(this@AutomationActivity)
+                    showQuickModeResult(runner.runQuickMode("work_mode"))
+                }
             }
         }
         binding.btnConfigWork.setOnClickListener {
-            showCreateDialogInternal(
-                RoutineStorage.RoutineItem(
-                    id = -1,
-                    name = "အလုပ်ခွင် မုဒ် (Work)",
-                    type = "work",
-                    hour = 8,
-                    minute = 30,
-                    musicQuery = "ပျော်ရွှင်စေမည့်သီချင်း",
-                    triggerPhrase = "အလုပ်ဝင်တော့မယ်",
-                    ringerMode = "silent",
-                    volumePercent = 50,
-                    dayOfWeek = 8,
-                    repeatDays = listOf(2, 3, 4, 5, 6)
+            chooseMode("work",true) {
+                showCreateDialogInternal(
+                    RoutineStorage.RoutineItem(
+                        id = -1,
+                        name = "အလုပ်ခွင် မုဒ် (Work)",
+                        type = "work",
+                        hour = 8,
+                        minute = 30,
+                        musicQuery = "ပျော်ရွှင်စေမည့်သီချင်း",
+                        triggerPhrase = "အလုပ်ဝင်တော့မယ်",
+                        ringerMode = "silent",
+                        volumePercent = 50,
+                        dayOfWeek = 8,
+                        repeatDays = listOf(2, 3, 4, 5, 6)
+                    )
                 )
-            )
+            }
         }
 
+        binding.btnConfigFocus.setOnClickListener {
+            chooseMode("focus",true) {
+                showCreateDialogInternal(RoutineStorage.RoutineItem(0, "focus", 9, 0,
+                    name = "အာရုံစိုက်ချိန်", sleepTimerMinutes = 30, volumePercent = 40,
+                    musicQuery = "study focus ambient music", ringerMode = "silent"))
+            }
+        }
+        binding.btnConfigMorning.setOnClickListener {
+            chooseMode("morning",true) {
+                showCreateDialogInternal(RoutineStorage.RoutineItem(0, "morning", 7, 0,
+                    name = "မနက်ခင်း", ringerMode = "normal", volumePercent = 70))
+            }
+        }
         // Focus Mode
         binding.btnStartFocus.setOnClickListener {
-            lifecycleScope.launch {
-                Toast.makeText(this@AutomationActivity, "🧘 အာရုံစိုက် မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
-                val runner = AutomationCommandRunner(this@AutomationActivity)
-                val result = runner.run(
-                    type = "focus",
-                    message = "အာရုံစိုက်ချိန်",
-                    musicQuery = "study focus ambient music",
-                    ringerMode = "silent",
-                    volumePercent = 40
-                )
-                showQuickModeResult(result)
+            chooseMode("focus",false) {
+                lifecycleScope.launch {
+                    Toast.makeText(this@AutomationActivity, "🧘 အာရုံစိုက် မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
+                    val runner = AutomationCommandRunner(this@AutomationActivity)
+                    val result = runner.run(
+                        type = "focus",
+                        message = "အာရုံစိုက်ချိန်",
+                        musicQuery = "study focus ambient music",
+                        ringerMode = "silent",
+                        volumePercent = 40
+                    )
+                    showQuickModeResult(result)
+                }
             }
         }
 
         // Morning Mode
         binding.btnStartMorning.setOnClickListener {
-            lifecycleScope.launch {
-                Toast.makeText(this@AutomationActivity, "🌅 မနက်ခင်း မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
-                val runner = AutomationCommandRunner(this@AutomationActivity)
-                val weatherRes = runner.run(
-                    type = "weather",
-                    message = "မနက်ခင်း ရာသီဥတု",
-                    ringerMode = "normal",
-                    volumePercent = 70
-                )
-                val healthRes = runner.run(
-                    type = "health",
-                    message = "ကျန်းမာရေး အနှစ်ချုပ်"
-                )
-                val combined = listOf(weatherRes, healthRes)
-                    .filter { it.isNotBlank() && !it.contains("မရရှိသေးပါ") }
-                    .joinToString("\n\n")
-                    .ifBlank { weatherRes }
-                showQuickModeResult(combined)
+            chooseMode("morning",false) {
+                lifecycleScope.launch {
+                    Toast.makeText(this@AutomationActivity, "🌅 မနက်ခင်း မုဒ် စတင်နေပါသည်...", Toast.LENGTH_SHORT).show()
+                    val runner = AutomationCommandRunner(this@AutomationActivity)
+                    val weatherRes = runner.run(
+                        type = "weather",
+                        message = "မနက်ခင်း ရာသီဥတု",
+                        ringerMode = "normal",
+                        volumePercent = 70
+                    )
+                    val healthRes = runner.run(
+                        type = "health",
+                        message = "ကျန်းမာရေး အနှစ်ချုပ်"
+                    )
+                    val combined = listOf(weatherRes, healthRes)
+                        .filter { it.isNotBlank() && !it.contains("မရရှိသေးပါ") }
+                        .joinToString("\n\n")
+                        .ifBlank { weatherRes }
+                    showQuickModeResult(combined)
+                }
             }
         }
     }
@@ -435,7 +481,7 @@ class AutomationActivity : AppCompatActivity() {
         val etVolumePercent = view.findViewById<EditText>(R.id.etVolumePercent)
         val etMusicQuery = view.findViewById<EditText>(R.id.etMusicQuery)
         val tvMusicLabel = view.findViewById<TextView>(R.id.tvMusicLabel)
-        val spinnerSleepTimer = view.findViewById<Spinner>(R.id.spinnerSleepTimer)
+        val duration = view.findViewById<EditText>(R.id.etModeMinutes)
         val tvSleepTimerLabel = view.findViewById<TextView>(R.id.tvSleepTimerLabel)
         val etMessage = view.findViewById<EditText>(R.id.etMessage)
         val etActions = view.findViewById<EditText>(R.id.etRoutineActions)
@@ -452,6 +498,7 @@ class AutomationActivity : AppCompatActivity() {
             "💼 အလုပ်ခွင် မုဒ် (Work Mode)" to "work",
             "🧘 အာရုံစိုက် မုဒ် (Focus Mode)" to "focus",
             "🎵 သီချင်း / ဖွင့်ရန် (Music)" to "music",
+            "☀ မနက်ခင်း • ရာသီဥတုနှင့် ကျန်းမာရေး" to "morning",
             "🌤️ မနက်ခင်း ရာသီဥတု (Weather)" to "weather",
             "⏰ သတိပေးချက် (Reminder)" to "reminder",
             "📊 လစာမှတ်တမ်း စစ်ဆေး" to "daily_log",
@@ -531,21 +578,10 @@ class AutomationActivity : AppCompatActivity() {
         val ringerIdx = ringerList.indexOfFirst { it.second.equals(template.ringerMode, ignoreCase = true) }.coerceAtLeast(0)
         spinnerRingerMode.setSelection(ringerIdx)
 
-        // Sleep Timer options
-        val sleepTimerList = listOf(
-            "မပိတ်ပါ (No sleep timer)" to 0,
-            "၁၅ မိနစ်ကြာလျှင် သီချင်းပိတ် (15 min)" to 15,
-            "၃၀ မိနစ်ကြာလျှင် သီချင်းပိတ် (30 min)" to 30,
-            "၄၅ မိနစ်ကြာလျှင် သီချင်းပိတ် (45 min)" to 45,
-            "၆၀ မိနစ်ကြာလျှင် သီချင်းပိတ် (60 min)" to 60
-        )
-        spinnerSleepTimer.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, sleepTimerList.map { it.first }).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        val sleepTimerIdx = sleepTimerList.indexOfFirst { it.second == template.sleepTimerMinutes }.coerceAtLeast(0)
-        spinnerSleepTimer.setSelection(sleepTimerIdx)
+        // Keep the saved minute value, even if it isn't a preset.
+        duration.setText(template.sleepTimerMinutes.takeIf { it > 0 }?.toString().orEmpty())
+        val label = view.findViewById<android.widget.TextView>(R.id.tvSleepTimerLabel)
 
-        // Prepopulate text inputs
         etRoutineName.setText(template.name)
         etTriggerPhrase.setText(template.triggerPhrase)
         etMusicQuery.setText(template.musicQuery)
@@ -591,11 +627,20 @@ class AutomationActivity : AppCompatActivity() {
         // Field visibility rules based on selected type
         fun updateFieldsForType() {
             val selectedType = typeList[spinnerType.selectedItemPosition].second
+            val timed = selectedType in setOf("bedtime","focus","music","work")
+            duration.visibility = if (timed) View.VISIBLE else View.GONE
+            label.visibility = duration.visibility
+            label.text = when (selectedType) {
+                "focus" -> "အာရုံစိုက်ချိန်နှင့် သီချင်းရပ်ချိန် • မိနစ်"
+                "bedtime" -> "သီချင်းရပ်ချိန် • မိနစ်"
+                else -> "သီချင်းရပ်ချိန် • မိနစ် (မသတ်မှတ်ရင် ကွက်လပ်ထားပါ)"
+            }
+            if (duration.text.isBlank() && selectedType in setOf("bedtime","focus")) duration.setText("30")
+            if (isEdit && selectedType == editorType) return
             when (selectedType) {
                 "bedtime" -> {
                     if (etMusicQuery.text.isBlank()) etMusicQuery.setText("အိပ်ရာဝင်သီချင်း")
                     if (etVolumePercent.text.isBlank()) etVolumePercent.setText("20")
-                    if (spinnerSleepTimer.selectedItemPosition == 0) spinnerSleepTimer.setSelection(2) // 30 mins
                     if (spinnerRingerMode.selectedItemPosition == 0) spinnerRingerMode.setSelection(1) // silent
                     if (etTriggerPhrase.text.isBlank()) etTriggerPhrase.setText("အိပ်တော့မယ်")
                 }
@@ -620,7 +665,7 @@ class AutomationActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle(if (isEdit) getString(R.string.desc_edit) else getString(R.string.automation_add))
             .setView(view)
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton("သိမ်းမယ်", null)
             .setNegativeButton(android.R.string.cancel, null)
             .show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -642,7 +687,13 @@ class AutomationActivity : AppCompatActivity() {
                 }
                 val ringerMode = ringerList[spinnerRingerMode.selectedItemPosition].second
                 val volumePercent = etVolumePercent.text.toString().toIntOrNull()?.coerceIn(0, 100) ?: -1
-                val sleepTimerMinutes = sleepTimerList[spinnerSleepTimer.selectedItemPosition].second
+                val sleepTimerMinutes = if (duration.visibility != View.VISIBLE ||
+                    (duration.text.isBlank() && type !in setOf("bedtime","focus"))) 0 else
+                    com.example.voicebrainlive.routines.ModeValues.minutes(duration.text.toString()) ?: run {
+                        duration.error = "၁ မှ ၁၈၀ မိနစ်အတွင်း ထည့်ပါ"
+                        duration.requestFocus()
+                        return@setOnClickListener
+                    }
                 val reminderMinutesBefore = etReminderMinutesBefore.text.toString().toIntOrNull()?.coerceIn(0, 1440) ?: 0
                 val reminderText = etReminderText.text.toString().trim()
                 val enabled = switchEnabled.isChecked
@@ -666,6 +717,11 @@ class AutomationActivity : AppCompatActivity() {
                     }
                 }
 
+                if (type in setOf("bedtime","focus","work","morning") && name.isBlank()) {
+                    etRoutineName.error = "မုဒ်အမည် ထည့်ပါ"
+                    etRoutineName.requestFocus()
+                    return@setOnClickListener
+                }
                 if (isEdit && template.id > 0) {
                     RoutineStorage.update(
                         context = this,

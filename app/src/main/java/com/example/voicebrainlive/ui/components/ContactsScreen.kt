@@ -63,7 +63,8 @@ fun ContactsScreen(
     onImport: () -> Unit,
     onCall: (Contact) -> Unit,
     onUpdate: (Contact, String, String) -> Unit,
-    onDelete: (Contact) -> Unit
+    onDelete: (Contact) -> Unit,
+    onSms: (Contact) -> Unit = {}
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var editingContact by remember { mutableStateOf<Contact?>(null) }
@@ -236,6 +237,9 @@ fun ContactsScreen(
                                     )
                                 }
                                 Row {
+                                    androidx.compose.material3.TextButton(onClick = { onSms(contact) }) {
+                                        Text("SMS")
+                                    }
                                     IconButton(onClick = { onCall(contact) }) {
                                         Icon(Icons.Default.Call, contentDescription = "Call")
                                     }

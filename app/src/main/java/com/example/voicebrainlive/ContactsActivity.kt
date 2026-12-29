@@ -147,6 +147,7 @@ class ContactsActivity : ComponentActivity() {
                     onExport = { exportContacts() },
                     onImport = { importContactsLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                     onCall = { contact -> callContact(contact) },
+                    onSms = { contact -> writeSms(contact) },
                     onUpdate = { oldContact, newName, newPhone -> updateContact(oldContact, newName, newPhone) },
                     onDelete = { contact -> deleteContact(contact) }
                 )
@@ -247,6 +248,31 @@ class ContactsActivity : ComponentActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }.let { Intent.createChooser(it, getString(R.string.export_contacts)) })
         Toast.makeText(this, getString(R.string.export_success), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun writeSms(contact: Contact) {
+        val input = android.widget.EditText(this).apply {
+            hint = "ပို့ချင်တဲ့ စာရေးပါ"
+            minLines = 2
+            filters = arrayOf(android.text.InputFilter.LengthFilter(1600))
+        }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("SMS  ·  ${contact.name}").setMessage(contact.phone)
+            .setView(input).setNegativeButton("မပို့ပါ",null)
+            .setPositiveButton("စာပြန်စစ်မယ်",null).show()
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val text = input.text.toString()
+            if (text.isBlank()) { input.error = input.hint; return@setOnClickListener }
+            dialog.dismiss()
+            lifecycleScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    SensitiveActionGuard.run(this@ContactsActivity,approvalSession,"send_sms",contact.name,text) {
+                        "BLOCKED"
+                    }
+                }
+                if (!result.startsWith("NEEDS_APPROVAL")) Toast.makeText(this@ContactsActivity,result,Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun callContact(contact: Contact) {

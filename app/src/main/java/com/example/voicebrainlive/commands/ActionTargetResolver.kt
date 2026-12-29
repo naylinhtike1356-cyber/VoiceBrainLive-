@@ -23,7 +23,7 @@ import kotlin.coroutines.coroutineContext
 /** Resolve before approval, then execute stable IDs only. No fuzzy/ambient recipient fallback. */
 object ActionTargetResolver {
     fun phone(raw: String): String? {
-        val digits = raw.map { ch -> if (ch in '၀'..'၉') ('0'.code + ch.code - '၀'.code).toChar() else ch }.joinToString("")
+        val digits = raw.replace(Regex("[\\u200B\\u00a0\\u202f\\u2009]"),"").map { ch -> if (ch in '၀'..'၉') ('0'.code + ch.code - '၀'.code).toChar() else ch }.joinToString("")
         val number = digits.replace(Regex("[ ()-]"), "")
         return number.takeIf { it.matches(Regex("\\+?[0-9]{8,15}")) }
     }

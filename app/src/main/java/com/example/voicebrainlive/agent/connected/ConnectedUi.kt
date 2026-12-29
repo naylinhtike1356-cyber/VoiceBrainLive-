@@ -31,22 +31,83 @@ internal object ConnectedUi {
             androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
     }
     fun dp(c:Context,n:Int)=(c.resources.displayMetrics.density*n).toInt()
-    fun text(c:Context,s:String,size:Float=15f)=TextView(c).apply{text=s;textSize=size;includeFontPadding=true
-        setLineSpacing(dp(c,3).toFloat(),1f);setPadding(dp(c,4),dp(c,6),dp(c,4),dp(c,6));isSaveEnabled=false}
-    fun button(c:Context,s:String,t:String,action:()->Unit)=Button(c).apply{text=s;tag=t;contentDescription=s;textSize=14f;isAllCaps=false;minHeight=dp(c,48)
-        layoutParams=LinearLayout.LayoutParams(-2,-2);setOnClickListener{action()}}
+    private fun tone(c:Context, day:String, night:String) = android.graphics.Color.parseColor(
+        if (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES) night else day
+    )
+    private fun tile(c:Context,fill:Int,border:Int,radius:Int=18) =
+        android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius=dp(c,radius).toFloat()
+            setColor(fill)
+            setStroke(dp(c,1),border)
+        }
+    fun text(c:Context,s:String,size:Float=15f)=TextView(c).apply {
+        text=s; textSize=size; includeFontPadding=true; isSaveEnabled=false
+        setTextColor(tone(c,"#18384B","#E1EEF8"))
+        setLineSpacing(dp(c,3).toFloat(),1f)
+        if(size>=18f) {
+            setTypeface(typeface,android.graphics.Typeface.BOLD)
+            setPadding(dp(c,12),dp(c,8),dp(c,6),dp(c,8))
+        } else {
+            background=tile(c,tone(c,"#FFFFFF","#162637"),tone(c,"#DCE7EB","#274157"))
+            setPadding(dp(c,16),dp(c,12),dp(c,16),dp(c,12))
+            layoutParams=LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,dp(c,5),0,dp(c,6)) }
+        }
+    }
+    fun button(c:Context,s:String,t:String,action:()->Unit)=Button(c).apply {
+        text=s; tag=t; contentDescription=s; textSize=14f; isAllCaps=false; minHeight=dp(c,50)
+        val danger=t.contains("delete")||t.contains("disable")
+        val primary=t.endsWith("_save")||t.endsWith("_enable")||t.endsWith("_new")||t.endsWith("_review")
+        val ink=when {
+            danger -> tone(c,"#9B2548","#FFACBA")
+            primary -> tone(c,"#FFFFFF","#053D38")
+            else -> tone(c,"#005D62","#A0F3E5")
+        }
+        val fill=when {
+            danger -> tone(c,"#FFEAF0","#462331")
+            primary -> tone(c,"#006D69","#90EFDA")
+            else -> tone(c,"#DFF4F3","#193C43")
+        }
+        setTextColor(ink)
+        backgroundTintList=null
+        background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x3375BCBA),
+            tile(c,fill,fill,16),null)
+        setPadding(dp(c,14),dp(c,9),dp(c,14),dp(c,9))
+        val icon=t in setOf("connected_back","connected_chat_back","connected_menu")
+        if(icon){textSize=21f;minWidth=dp(c,48);minimumWidth=dp(c,48);setPadding(0,0,0,0)}
+        // Keep space for a weighted composer and other controls in horizontal rows.
+        val width=when {
+            icon -> dp(c,50)
+            t.startsWith("condition_") || t.startsWith("native_") || t.startsWith("reply_") ||
+                t in setOf("attachment","dictate","original","image_review","image_stop") -> -1
+            else -> -2
+        }
+        layoutParams=LinearLayout.LayoutParams(width,-2).apply {
+            setMargins(0,dp(c,4),0,dp(c,4))
+        }
+        setOnClickListener{action()}
+    }
     fun input(c:Context,hintText:String,t:String,max:Int,secret:Boolean=false)=EditText(c).apply{
         hint=hintText;tag=t;contentDescription=hintText;textSize=16f;includeFontPadding=true;minHeight=dp(c,48)
         inputType=if(secret)InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         filters=arrayOf(InputFilter.LengthFilter(max));isSaveEnabled=false;isSaveFromParentEnabled=false
         importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        setPadding(dp(c,8),dp(c,8),dp(c,8),dp(c,8))
+        setTextColor(tone(c,"#18384B","#ECF5FA"))
+        setHintTextColor(tone(c,"#526C78","#A1B9C8"))
+        backgroundTintList=null
+        background=tile(c,tone(c,"#FFFFFF","#112032"),tone(c,"#72A9AC","#487980"),14)
+        setPadding(dp(c,14),dp(c,12),dp(c,14),dp(c,12))
     }
     fun page(a:Activity,title:String):LinearLayout{
         a.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val root=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(a,12),0,dp(a,12),0)}
-        val header=LinearLayout(a).apply{orientation=LinearLayout.HORIZONTAL}
+        root.setBackgroundColor(tone(a,"#F1F7F8","#0B1724"))
+        val header=LinearLayout(a).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=android.view.Gravity.CENTER_VERTICAL
+            setPadding(0,dp(a,5),0,dp(a,6))
+        }
         header.addView(button(a,"‹","connected_back"){a.finish()}.apply{contentDescription="နောက်သို့"})
         header.addView(text(a,title,18f),LinearLayout.LayoutParams(0,-2,1f));root.addView(header)
         val scroll=ScrollView(a).apply{isFillViewport=true}

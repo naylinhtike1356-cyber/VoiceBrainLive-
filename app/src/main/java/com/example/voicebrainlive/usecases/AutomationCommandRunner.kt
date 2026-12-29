@@ -143,7 +143,7 @@ class AutomationCommandRunner(private val context: Context) {
                     ""
                 }
                 "focus" -> {
-                    if (!applyStep("set_focus_mode", "အာရုံစိုက်မုဒ်", value = "30")) return incomplete()
+                    if (!applyStep("set_focus_mode", "အာရုံစိုက်မုဒ်", value = (sleepTimerMinutes.takeIf { it in 1..180 } ?: 30).toString())) return incomplete()
                     if (musicQuery.isNotBlank() && !applyStep("play_music", "သီချင်းဖွင့်ခြင်း", target = musicQuery)) return incomplete()
                     ""
                 }
@@ -152,6 +152,10 @@ class AutomationCommandRunner(private val context: Context) {
                     if (!applyStep("play_music", "သီချင်းဖွင့်ခြင်း", target = query)) return incomplete()
                     ""
                 }
+                "morning" -> listOf(
+                    formatResult(executor.executeAsync("get_weather", null, "morning")),
+                    formatResult(executor.executeAsync("get_health_summary", "all", null))
+                ).filter { it.isNotBlank() }.joinToString("\n\n")
                 "weather", "get_weather" -> {
                     formatResult(executor.executeAsync("get_weather", null, "morning"))
                 }

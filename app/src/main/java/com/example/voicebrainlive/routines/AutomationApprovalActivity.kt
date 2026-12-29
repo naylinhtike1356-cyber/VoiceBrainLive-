@@ -19,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Full, selectable preview -> explicit tap -> existing biometric requirement -> one atomic claim. */
+/** A reviewed communication uses one unlocked tap. Other actions retain authentication. */
 class AutomationApprovalActivity : FragmentActivity() {
     companion object { const val EXTRA_APPROVAL_ID = "automation_approval_id" }
     private var approvalId = ""
@@ -50,7 +50,7 @@ class AutomationApprovalActivity : FragmentActivity() {
 
         // Header Title
         val headerTitle = TextView(this).apply {
-            text = "မလုပ်ဆောင်မီ စစ်ဆေးပါ"
+            text = if (SensitiveActionGuard.tapOnly(shown.command)) "လက်ခံသူကို စစ်ပါ" else "မလုပ်ဆောင်မီ စစ်ဆေးပါ"
             textSize = 20f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(Color.parseColor("#E2E8F0"))
@@ -60,10 +60,13 @@ class AutomationApprovalActivity : FragmentActivity() {
 
         val headerSubtitle = TextView(this).apply {
             text = when (shown.command) {
-                "make_call" -> "📞 ဖုန်းခေါ်ဆိုမှုအတွက် အတည်ပြုချက် လိုအပ်ပါသည် (ဖုန်းခေါ်ဆိုပါမည်)"
+                "make_call" -> if (shown.scope.startsWith("SIMULATION"))
+                    "စမ်းသပ်မုဒ် ဖွင့်ထားလို့ ဖုန်းတကယ်မခေါ်ပါ။ တကယ်ခေါ်ရန် Settings မှာ Test Call Mode ကို ပိတ်ပါ။"
+                    else "အောက်က နံပါတ်ကို ဖုန်းခေါ်မယ်။"
+                "send_sms" -> "စာသားနဲ့ နံပါတ်ကို စစ်ပြီး ပို့ပါ။ SMS ခ ကျနိုင်ပါတယ်။"
                 "send_messenger", "send_whatsapp" ->
                     "အတည်ပြုပြီးလျှင် စာမူကို အက်ပ်ထဲသို့ လွှဲပေးမည်။ လက်ခံသူကို ကိုယ်တိုင်ရွေးပြီး Send နှိပ်မှ ပို့မည်။"
-                "send_sms", "send_email", "send_to_notion" ->
+                "send_email", "send_to_notion" ->
                     "✉️ ပေးပို့မှုအတွက် အတည်ပြုချက် လိုအပ်ပါသည် (ပြင်ပသို့ စာ/အချက်အလက် ပေးပို့ပါမည်)"
                 "delete_note", "clear_notes", "delete_contact", "delete_notion_note" ->
                     "🗑️ ဖျက်သိမ်းမှုအတွက် အတည်ပြုချက် လိုအပ်ပါသည် (ဒေတာ အပြီးအပိုင် ဖျက်ပါမည်)"
@@ -110,6 +113,7 @@ class AutomationApprovalActivity : FragmentActivity() {
         }
 
         val confirm = Button(this).apply {
+            filterTouchesWhenObscured = true
             text = when (shown.command) {
                 "send_sms" -> "အတည်ပြုပြီး SMS ပို့မယ်"
                 "send_messenger", "send_whatsapp" -> "စာကြမ်းကို App မှာ ဖွင့်မယ်"
@@ -156,6 +160,20 @@ class AutomationApprovalActivity : FragmentActivity() {
             if (lease == null) { reject(); return@setOnClickListener }
             started = true
             confirm.isEnabled = false
+
+            if (SensitiveActionGuard.tapOnly(shown.command)) {
+                if (com.example.voicebrainlive.notifications.AgentNotificationAudio.screenPrivate(this)) {
+                    reject()
+                    return@setOnClickListener
+                }
+                lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        SensitiveActionGuard.executeApproved(applicationContext, approvalId, shown, lease)
+                    }
+                    finishWithMessage(result)
+                }
+                return@setOnClickListener
+            }
 
             val biometricManager = BiometricManager.from(this)
             val canAuth = biometricManager.canAuthenticate(

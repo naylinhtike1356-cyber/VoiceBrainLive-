@@ -359,6 +359,8 @@
 
 
         <activity android:name=".routines.SleepWakeActivity" android:exported="false" />
+        <activity android:name=".notifications.MessageReviewActivity" android:exported="false"
+            android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".agent.nativeapps.NativeAgentSettingsActivity" android:exported="false" />
         <activity android:name=".memory.confirmed.MemoryJsonImportActivity" android:exported="false" />
         <service android:name=".notifications.AgentNotificationAudioService" android:exported="false"

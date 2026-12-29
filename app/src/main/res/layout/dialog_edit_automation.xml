@@ -299,12 +299,16 @@
             android:id="@+id/tvSleepTimerLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="သီချင်း အလိုအလျောက် ပြန်ပိတ်မည့်အချိန် (Sleep Timer)"
+            android:text="အာရုံစိုက်ချိန် / သီချင်းရပ်ချိန် • မိနစ်"
             android:textColor="?attr/colorOnSurface"
             android:textSize="14sp"
             android:layout_marginBottom="4dp" />
-        <Spinner
-            android:id="@+id/spinnerSleepTimer"
+        <EditText
+            android:id="@+id/etModeMinutes"
+            android:inputType="number"
+            android:hint="၁ မှ ၁၈၀ မိနစ်"
+            android:textColor="?attr/colorOnSurface"
+            android:singleLine="true"
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:background="@drawable/bg_automation_field"

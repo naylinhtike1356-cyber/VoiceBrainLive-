@@ -1,5 +1,11 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## VoiceBrainLive 1.12.0 • Editable modes and communication
+
+- Codex [x] DONE • Baseline 42c8394, app feed and GitHub 1.11.0 (37). Added editable mode variants, time windows, power saver and battery ranges, reusable card UI, Quick Contacts SMS, reviewed notification replies and media. Calls, SMS and app drafts require one unlocked review tap. Test-call mode is preserved.
+- Passed :app:compileDebugKotlin. Initial :app:testDebugUnitTest reported 1,312 of 1,313 passing. Fixed the wide button in the large-font tablet layout. All 30 tests in ConnectedUiTest, AutomationApprovalUiTest, EditableRoutineTest and ConditionRuleTest passed on rerun. :app:lintVitalRelease and :app:assembleRelease passed.
+- Verified the original release signer, release assets, in-place SM-S928N upgrade 37 → 38, installed SHA-256 4f9cbd16c44c9e40ea125d0637ed5d54d8762e1a7b82401292e49840693cd0dd, MainActivity startup and notification listener binding. No real third-party calls, sends or private attachment uploads during verification.
+
 ## VoiceBrainLive 1.11.0 • Conditional routines and screen-off narration
 
 - Codex `[x] DONE` Checked Antigravity handoff and connected SM-S928N (36), origin main 30ce0a2, GitHub and public feed 1.9.0 (35). Added local multi-condition rules, explicit exit actions, screen-off checks before keyguard activation and status diagnostics. See docs/VOICE_REQUESTS_MM.md.

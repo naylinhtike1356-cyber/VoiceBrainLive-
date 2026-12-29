@@ -206,6 +206,11 @@
                     android:text="မိနစ် ၃၀  ·  အသံ ၄၀%  ·  သီချင်း" android:textSize="14sp" android:paddingVertical="10dp"
                     android:textColor="?attr/colorOnSurface" android:alpha="0.85"/>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnConfigFocus"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="ပြင်ဆင်မယ်" android:textAllCaps="false"
+                android:textColor="?attr/colorOnSurface" app:backgroundTint="#218EADB4" app:cornerRadius="16dp" />
+                    <Space android:layout_width="8dp" android:layout_height="1dp" />
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnStartFocus"
                 android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="စတင်မယ်  →" android:textAllCaps="false"
@@ -223,6 +228,11 @@
                     android:text="ရာသီဥတုနဲ့ ကျန်းမာရေး  ·  အသံ ၇၀%" android:textSize="14sp" android:paddingVertical="10dp"
                     android:textColor="?attr/colorOnSurface" android:alpha="0.85"/>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnConfigMorning"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="ပြင်ဆင်မယ်" android:textAllCaps="false"
+                android:textColor="?attr/colorOnSurface" app:backgroundTint="#218EADB4" app:cornerRadius="16dp" />
+                    <Space android:layout_width="8dp" android:layout_height="1dp" />
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnStartMorning"
                 android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="စတင်မယ်  →" android:textAllCaps="false"

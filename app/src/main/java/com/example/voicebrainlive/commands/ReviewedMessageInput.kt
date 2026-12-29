@@ -12,7 +12,7 @@ object ReviewedMessageInput {
     )
 
     private val spokenSms = Regex(
-        """^([^၊။:?!？\n\r]{1,60}?)\s*(?:ကို|ဆီကို|ဆီ)\s*(.+?)\s*လို့\s*(?:sms|ရိုးရိုး\s*(?:စာ|မက်ဆေ့ချ်|မက်စေ့)|စာတို)\s*ပို့(?:ပေး|လိုက်)?(?:ပါ)?(?:နော်)?[။.!]?$""",
+        """^((?:ကို)?[^၊။:?!？\n\r]{1,80}?)\s*(?:ဆီကို|ဆီ|ကို)\s*(.+?)\s*လို့\s*(?:sms|(?:ရိုးရိုး\s*)?(?:စာတို|စာ|မက်ဆေ့ချ်|မက်စေ့|မက်ဆေ့))\s*ပို့(?:ပေး(?:လိုက်)?|လိုက်(?:ပေး)?)?(?:ပါ)?(?:နော်)?[။.!]?$""",
         RegexOption.IGNORE_CASE
     )
 
@@ -21,9 +21,10 @@ object ReviewedMessageInput {
         val typed = pattern.matchEntire(text.trimStart())
         val (app, raw, body) = if (typed != null) typed.destructured.let { (a,r,b) -> Triple(a,r,b) }
         else {
-            val (name, message) = spokenSms.matchEntire(text.trim())?.destructured ?: return null
+            val (name, message) = spokenSms.matchEntire(text.trim().replaceFirst(Regex("^(?:အမြန်\\s*(?:ကွန်တက်|အဆက်အသွယ်)|quick\\s+contacts?)\\s*",RegexOption.IGNORE_CASE),""))?.destructured ?: return null
             if (Regex("မပို့|နောက်မှ|ပြီးရင်|မနက်ဖြန်|နဲ့").containsMatchIn(name)) return null
-            Triple("sms", name, message)
+            if (message.isBlank() || message.startsWith("မပို့")) return null
+            Triple("sms", ReviewedCallInput.recipient(name), message)
         }
         val recipient = raw.trim()
         if (recipient.isEmpty() || body.isBlank() ||

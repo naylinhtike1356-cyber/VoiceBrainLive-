@@ -94,6 +94,7 @@ internal class ConditionMonitor(private val host: UnifiedNotificationListenerSer
             }
         }
         val filter = IntentFilter().apply {
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_BATTERY_CHANGED)
@@ -150,7 +151,8 @@ internal class ConditionMonitor(private val host: UnifiedNotificationListenerSer
                 if (active == null) false else manager.getNetworkCapabilities(active)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
             }.getOrNull()
             return DeviceState(LocalDateTime.now(),c.getSystemService(PowerManager::class.java).isInteractive,
-                plugged?.let { it != 0 },wifi,if (scale > 0 && level in 0..scale) level*100/scale else null)
+                plugged?.let { it != 0 },wifi,if (scale > 0 && level in 0..scale) level*100/scale else null,
+                saving=c.getSystemService(PowerManager::class.java).isPowerSaveMode)
         }
     }
 }

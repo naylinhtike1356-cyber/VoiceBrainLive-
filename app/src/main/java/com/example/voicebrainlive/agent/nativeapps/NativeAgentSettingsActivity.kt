@@ -82,6 +82,7 @@ class NativeAgentSettingsActivity:AppCompatActivity(){
         val body=ConnectedUi.page(this,"လက်ထောက်အသံနှင့် ဖုန်းအက်ပ်များ")
         status=ConnectedUi.text(this,"").apply{tag="native_agent_status"};body.addView(status)
         body.addView(ConnectedUi.text(this,"ရွေးထားသော App အသိပေးစာကို Gemini မြန်မာအသံဖြင့် ရှင်းပြမည်။ မိုက်ပိတ်ထားမည်။ အင်တာနက်လိုပြီး API ကုန်ကျနိုင်သည်။"))
+        body.addView(ConnectedUi.text(this,"စာဝင်ရင် Luma နိုတီကို ၃ မိနစ်အတွင်း ဖွင့်ပါ။ မူလ App က ပေးထားတဲ့ ပြန်စာ၊ အသံဖိုင်၊ ပုံတွေကို သုံးနိုင်ပါတယ်။ အသံနဲ့ ရေးထားတာကို စစ်ပြီး ပို့ရန် နှိပ်ပါ။"))
         review=CheckBox(this).apply{text="App အမည်၊ ခေါင်းစဉ်နှင့် စာသားအတိုကို Gemini သို့ပို့ရန်နှင့် API ကုန်ကျနိုင်ခြင်းကို သဘောတူသည်။";tag="native_audio_review"};body.addView(review)
         val readLocked=CheckBox(this).apply {
             text="စကရင်ပိတ်ချိန်နဲ့ ဖုန်းလော့ခ်ကျချိန်လည်း ရွေးထားတဲ့ App က စာတွေကို အသံထွက်ဖတ်ပါ။ အနီးအနားကလူတွေ ကြားနိုင်ပါတယ်။"

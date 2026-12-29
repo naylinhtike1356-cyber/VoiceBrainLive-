@@ -15,6 +15,11 @@ import kotlin.coroutines.coroutineContext
 
 /** Common effect boundary. The AI-facing API has no approval/token/approved=true parameter. */
 object SensitiveActionGuard {
+    /** Exact, unlocked communication previews use one physical tap, never a voice/model assertion. */
+    internal fun tapOnly(command: String): Boolean = command in setOf(
+        "make_call", "send_sms", "send_messenger", "send_whatsapp"
+    )
+
     // Source compatibility only. Presentation/execution use lifecycle leases, never this flag.
     @Volatile var uiVisible = false
     val store = ActionApprovalStore()
@@ -74,7 +79,7 @@ object SensitiveActionGuard {
         }
         coroutineContext.ensureActive()
         val pending = synchronized(this) {
-            if (operation.snapshot.command in setOf("make_call", "send_sms", "send_messenger", "send_whatsapp")) {
+            if (tapOnly(operation.snapshot.command)) {
                 store.awaitingReview(session, operation.snapshot)?.let {
                     return "NEEDS_APPROVAL: ${it.id}. အတည်ပြုရန် နိုတီတစ်ခု ရှိပြီးသားပါ။ Do not retry or ask for voice confirmation."
                 }
@@ -86,7 +91,8 @@ object SensitiveActionGuard {
         }
         if (pending == null) return "BLOCKED: Session invalidated during target preparation."
         val item = AutomationApprovalQueue.enqueue(
-            context, command, target, value, "Explicit tap + biometric required",
+            context, command, target, value,
+            if (tapOnly(operation.snapshot.command)) "Unlocked review and tap" else "Explicit tap + biometric required",
             pending.id, operation.snapshot.preview()
         )
         val launchingOwner = ApprovalUiLease.resumedLease()

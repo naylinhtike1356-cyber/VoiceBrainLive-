@@ -59,7 +59,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         val onResult: (Boolean) -> Unit
     )
 
-    // Common boundary opens the full preview before explicit tap and biometric authentication.
+    // The common review screen applies the authentication policy for each action.
     private suspend fun runWithBiometricCheck(cmd: String, target: String?, value: String?, block: suspend () -> String): String = block()
 
     var isFirstAudioChunkOfTurn = true

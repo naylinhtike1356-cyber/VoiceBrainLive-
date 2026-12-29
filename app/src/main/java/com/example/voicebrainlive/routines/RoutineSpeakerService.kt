@@ -185,7 +185,7 @@ class RoutineSpeakerService : Service() {
         if (type.lowercase() in setOf("music", "play_music", "play_spotify", "bedtime", "sleep")) return false
         if (result.startsWith("Error", ignoreCase = true)) return true
         // Speak informational narratives (weather, daily log, health briefing, Garmin inspection)
-        if (type.lowercase() in setOf("weather", "get_weather", "daily_log", "health", "routine_health", "get_health_summary", "garmin_health", "inspect_garmin_connect", "check_garmin_health")) return true
+        if (type.lowercase() in setOf("morning", "weather", "get_weather", "daily_log", "health", "routine_health", "get_health_summary", "garmin_health", "inspect_garmin_connect", "check_garmin_health")) return true
         if (result.startsWith("Approval pending") || result.contains("အတည်ပြုရန်")) return true
         return false
     }

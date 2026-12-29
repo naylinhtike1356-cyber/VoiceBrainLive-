@@ -121,7 +121,8 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
 
         // Deduplication: Only trigger AI if EITHER the name/title or text is different
         val key = sbn.key
-        val identifier = "$title|$messageText"
+        val attachment = if (isMessagingApp) com.example.voicebrainlive.notifications.MessageActions.media(sbn.notification) else null
+        val identifier = "$title|$messageText|" + (attachment?.uri?.toString().orEmpty())
         if (processedKeys[key] == identifier) {
             Log.d(TAG, "Notification update detected, but content identical. Skipping trigger.")
             return
@@ -134,7 +135,10 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
         }
 
         if (isMessagingApp) {
-            if (isSelectedApp) conditions?.signal(pkg)
+            if (isSelectedApp) {
+                conditions?.signal(pkg)
+                com.example.voicebrainlive.notifications.MessageActions.offer(this,sbn)
+            }
             val cleanSender = stripMessageCount(sender)
             lastNotifiedKey = sbn.key
             lastNotifiedPackage = pkg
@@ -311,6 +315,7 @@ open class UnifiedNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         super.onNotificationRemoved(sbn)
+        sbn?.let { com.example.voicebrainlive.notifications.MessageActions.remove(this,it.key) }
         sbn?.key?.let { processedKeys.remove(it); com.example.voicebrainlive.notifications.AgentNotificationAudio.removed(it) }
     }
 

@@ -62,7 +62,7 @@ class ActionApprovalStore(
 
     fun isExpired(pending: Pending): Boolean = pending.deadline <= clock()
 
-    /** Called only by the explicit preview UI after successful Android authentication. */
+    /** Called only by the explicit preview UI after the required review for this action. */
     @Synchronized
     fun approve(id: String, shown: ActionSnapshot): Boolean {
         val entry = entries[id] ?: return false
