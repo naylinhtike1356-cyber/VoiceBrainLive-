@@ -47,6 +47,26 @@ class ChatFragment : Fragment() {
 
         // Setup button listeners
         binding.btnSendMessage.setOnClickListener { sendMessage() }
+        binding.etMessageInput.setOnEditorActionListener { _, action, _ ->
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+                sendMessage()
+                true
+            } else false
+        }
+        // On edge-to-edge devices only lift the composer by the overlap left
+        // after the system and bottom navigation have consumed their space.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(view) { panel, insets ->
+            val keyboard = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
+            panel.post {
+                if (_binding?.root === panel) {
+                    val pos = IntArray(2)
+                    panel.getLocationInWindow(pos)
+                    val gap = (panel.rootView.height - pos[1] - panel.height).coerceAtLeast(0)
+                    panel.setPadding(0, 0, 0, (keyboard - gap).coerceAtLeast(0))
+                }
+            }
+            insets
+        }
         binding.btnClearChat.setOnClickListener { clearChat() }
 
         // Load initial messages

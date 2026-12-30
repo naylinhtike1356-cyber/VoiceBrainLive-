@@ -112,8 +112,11 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
 
     fun getChatSessionId(): String = currentSessionId
 
-    private fun ensurePhoneExecutor(): PhoneCommandExecutor {
-        if (!::phoneExecutor.isInitialized) {
+    @Synchronized
+    private fun ensurePhoneExecutor(newUserInput: Boolean = false): PhoneCommandExecutor {
+        // Disconnect invalidates the old executor. Only a new manual command can
+        // start another session. Never replay a previous tool or queued approval.
+        if (!::phoneExecutor.isInitialized || (newUserInput && !phoneExecutor.isAuthorizationSessionOpen())) {
             phoneExecutor = PhoneCommandExecutor(app)
         }
         return phoneExecutor
@@ -121,7 +124,7 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
 
     suspend fun executeLocalTextCommand(text: String): String = withContext(Dispatchers.IO) {
         UserUtteranceContext.set(text)
-        val executor = ensurePhoneExecutor()
+        val executor = ensurePhoneExecutor(newUserInput = true)
         com.example.voicebrainlive.usecases.AutomationCommandRunner(app).runVoiceRoutine(text)?.let {
             return@withContext formatLocalCommandResult(it)
         }
@@ -165,7 +168,7 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
 
         viewModelScope.launch {
             // Explicit local controls precede learning, connectivity checks and every model/planner.
-            val executor = ensurePhoneExecutor()
+            val executor = ensurePhoneExecutor(newUserInput = true)
             val direct = com.example.voicebrainlive.usecases.AutomationCommandRunner(app).runVoiceRoutine(trimmed)
                 ?: com.example.voicebrainlive.commands.ReviewedMessageInput.execute(trimmed,
                 { phoneExecutor === executor },executor::executeExplicit)

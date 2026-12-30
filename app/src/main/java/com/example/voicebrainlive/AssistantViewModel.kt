@@ -87,6 +87,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             val hasRoutine = com.example.voicebrainlive.routines.RoutineStorage.matchingVoiceRoutines(app, text).isNotEmpty()
             if (message || hasRoutine || OfflineCommandMatcher.matchDirectAction(text) != null || com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null || com.example.voicebrainlive.commands.CompoundCommandExecutor.parseSteps(text) != null) {
+                if (!phoneExecutor.isAuthorizationSessionOpen()) phoneExecutor = PhoneCommandExecutor(app)
                 val executor = phoneExecutor
                 viewModelScope.launch {
                     val result = com.example.voicebrainlive.usecases.AutomationCommandRunner(app).runVoiceRoutine(text)

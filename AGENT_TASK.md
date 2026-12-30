@@ -1,5 +1,11 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## VoiceBrainLive 1.13.2 • Chat startup and fresh commands on Galaxy
+
+- Codex [x] DONE • Local, GitHub main and published channels matched b6b9efa v1.13.0 (39). Fixed fragment_chat inflation, keyboard overlap and stale sessions for new manual commands. Local 1.13.1 (40) was an intermediate device build.
+- Verified :app:compileDebugKotlin :app:testDebugUnitTest :app:lintVitalRelease :app:assembleRelease. 1,322 tests passed across 153 suites, zero skipped. Original signer and v1.13.2 (41) assets verified. SHA-256 f4b1d52efea8992c46b55d6a057784cdd823bd061b31563584efe0c4cf80c7d6.
+- Device evidence before USB disconnect • Screen-off silent playback started and stopped on 39. Chat opened and direct SMS sent and received once on 40. Call blocked before dialing by expired session on 40. Fresh session covered by regression test on 41. Physical call and audible playback on 41 remain unverified.
+
 ## VoiceBrainLive 1.13.0 • Direct communication and screen-off music
 
 - Codex [x] DONE • Checked local ea2c390, GitHub main and both release channels at v1.12.0 (38). Added opt-in direct unlocked phone/SMS for explicit commands, shared local music scheduling and bounded startup wake lock. Kept separate call simulation control and third-party app review.

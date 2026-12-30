@@ -1122,7 +1122,8 @@ class VoiceLiveService : Service() {
         val hasRoutine = com.example.voicebrainlive.routines.RoutineStorage.matchingVoiceRoutines(this, text).isNotEmpty()
         if (messageRequest || hasRoutine || OfflineCommandMatcher.matchDirectAction(text) != null || com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null || com.example.voicebrainlive.commands.CompoundCommandExecutor.parseSteps(text) != null) {
             // This method receives direct user text, never model/proactive tool-result text.
-            val executor = phoneExecutor ?: PhoneCommandExecutor(this).also { phoneExecutor = it }
+            val executor = phoneExecutor?.takeIf { it.isAuthorizationSessionOpen() }
+                ?: PhoneCommandExecutor(this).also { phoneExecutor = it }
             serviceScope.launch {
                 val result = com.example.voicebrainlive.usecases.AutomationCommandRunner(this@VoiceLiveService).runVoiceRoutine(text)
                     ?: com.example.voicebrainlive.commands.ReviewedMessageInput.execute(text,

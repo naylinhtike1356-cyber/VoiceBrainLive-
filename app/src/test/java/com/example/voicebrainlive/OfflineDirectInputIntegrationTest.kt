@@ -40,6 +40,23 @@ class OfflineDirectInputIntegrationTest {
         assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)*20/150,audio.getStreamVolume(AudioManager.STREAM_MUSIC))
         assertTrue(result.isNotBlank());assertFalse(vm.isClientInitialized)
     }
+    @Test fun newChatCallAfterDisconnectUsesFreshSessionAndLeavesOldSessionClosed()=runBlocking<Unit>{
+        val vm=MainActivityViewModel(app);store.put("main",vm)
+        vm.executeLocalTextCommand("အသံ ၂၀ ရာခိုင်နှုန်းထားပေးပါ")
+        val old=vm.phoneExecutor
+        old.invalidateApprovals()
+        Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.CALL_PHONE)
+        Shadows.shadowOf(app.getSystemService(android.os.PowerManager::class.java)).setIsInteractive(true)
+        Shadows.shadowOf(app.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceLocked(false)
+        assertTrue(com.example.voicebrainlive.commands.DirectCommunication.configure(app,true,true))
+        var reply="";ChatUiBridge.onAssistantMessage={reply=it}
+        vm.processUserText("call 0990000111")
+        until{reply.isNotBlank()}
+        assertTrue(reply,reply.startsWith("SIMULATED_CALL"))
+        assertNotSame(old, vm.phoneExecutor)
+        assertFalse(old.isAuthorizationSessionOpen())
+        assertTrue(vm.phoneExecutor.isAuthorizationSessionOpen())
+    }
     @Test fun assistantTextUsesExistingExecutorWithoutOpeningProviderSocket()=runBlocking<Unit>{
         val vm=AssistantViewModel(app);store.put("assistant",vm)
         var reply="";ChatUiBridge.onAssistantMessage={reply=it}
