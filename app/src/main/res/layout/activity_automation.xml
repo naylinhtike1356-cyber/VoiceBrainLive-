@@ -118,6 +118,14 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCommunication"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="52dp" android:layout_marginBottom="12dp"
+                android:text="ဖုန်းနှင့် SMS" android:textAllCaps="false"
+                android:textColor="?attr/colorOnSurface" app:backgroundTint="#2280CBBE"
+                app:cornerRadius="16dp" />
+
             <LinearLayout
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp" android:padding="18dp"
@@ -263,6 +271,13 @@
                 android:minHeight="54dp" android:paddingHorizontal="6dp" android:text="အသံမက်ခရို  →" android:textAllCaps="false"
                 android:textColor="?attr/colorOnSurface" app:backgroundTint="#218EADB4" app:cornerRadius="16dp" />
         </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScheduleMusic" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp"
+                android:layout_marginHorizontal="16dp" android:layout_marginBottom="6dp"
+                android:text="♫   စကရင်ပိတ်ချိန်ပါ ဖွင့်မယ့် သီချင်း" android:textAllCaps="false"
+                android:textColor="?attr/colorOnSurface" app:backgroundTint="#218EADB4" app:cornerRadius="16dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnExactAlarmSettings"

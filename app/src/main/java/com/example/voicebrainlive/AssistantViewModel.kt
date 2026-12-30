@@ -77,8 +77,8 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     fun sendTextInput(text: String) {
         val message = com.example.voicebrainlive.commands.ReviewedMessageInput.target(text) != null
         currentUserInput = when {
-            message -> "စာပို့ရန် အတည်ပြုချက်"
-            com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null -> "ခေါ်ဆိုရန် အတည်ပြုချက်"
+            message -> "စာပို့ရန် အမိန့်"
+            com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null -> "ဖုန်းခေါ်ရန် အမိန့်"
             else -> "⌨️ $text"
         }
         val service = VoiceLiveService.instance
@@ -91,9 +91,9 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 viewModelScope.launch {
                     val result = com.example.voicebrainlive.usecases.AutomationCommandRunner(app).runVoiceRoutine(text)
                         ?: com.example.voicebrainlive.commands.ReviewedMessageInput.execute(text,
-                        { phoneExecutor === executor }, executor::executeAsync)
+                        { phoneExecutor === executor }, executor::executeExplicit)
                         ?: com.example.voicebrainlive.commands.ReviewedCallInput.execute(text,
-                        { phoneExecutor === executor }, executor::executeAsync) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(text,
+                        { phoneExecutor === executor }, executor::executeExplicit) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(text,
                         { phoneExecutor === executor }, executor::executeAsync) ?: com.example.voicebrainlive.commands.CompoundCommandExecutor.execute(text,
                         { phoneExecutor === executor }, executor::executeAsync)
                     if (result != null) {
@@ -360,6 +360,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
             if (!callbackClient.bindAuthorizationSession(fresh) {
                 phoneExecutor.invalidateApprovals()
                 phoneExecutor = fresh
+                callbackClient.explicitCommunication = { command, recipient, body ->
+                    if (geminiClient === callbackClient && !isAutomationMode && phoneExecutor === fresh)
+                        fresh.executeExplicit(command,recipient,body)
+                    else "BLOCKED: Manual conversation required."
+                }
             }) return@connected
             this.listener?.onConnected()
         }

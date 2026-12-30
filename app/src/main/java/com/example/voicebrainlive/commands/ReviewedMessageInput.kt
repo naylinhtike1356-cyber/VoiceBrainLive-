@@ -4,7 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** User-entered messages use an explicit app, recipient and delimiter. Only the guard may authorize them. */
+/** User-entered messages use an explicit app, recipient and delimiter. Parsing supplies fields only. Authorization belongs to the dispatcher. */
 object ReviewedMessageInput {
     private val pattern = Regex(
         """^(sms|whatsapp|messenger)\s+([^:：\r\n]{1,80})[:：] ?(.+)$""",

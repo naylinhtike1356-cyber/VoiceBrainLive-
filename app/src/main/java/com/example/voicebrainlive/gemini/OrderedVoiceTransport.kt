@@ -38,7 +38,8 @@ internal class OrderedVoiceTransport(
         val musicSleepRecipe: Triple<String,String?,String?>? = null,
         val automationInput: String? = null,
         val suppressAfterAutomation: Boolean = false,
-        val learningPhrase: String? = null)
+        val learningPhrase: String? = null,
+        val explicitCommunication: Triple<String,String,String?>? = null)
     private data class Entry(val call: Call, var cancelled: Boolean = false, var complete: Boolean = false, var job: Job? = null)
     private val lock = Any()
     private val frames = Channel<String>(frameCapacity)

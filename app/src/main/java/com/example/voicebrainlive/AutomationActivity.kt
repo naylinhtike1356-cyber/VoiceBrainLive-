@@ -48,7 +48,9 @@ class AutomationActivity : AppCompatActivity() {
     private var macros: MacrosPanel? = null
     private var selectedTab = 0
     private var resumed = false
-    private val musicPanel = MusicPanel(this) { if (selectedTab == 1) loadAgentTasks() }
+    private val musicPanel = MusicPanel(this) {
+        if (selectedTab == 1) loadAgentTasks() else binding.hubTabs.getTabAt(1)?.select()
+    }
     private val composer = GoalComposer(this, saved = {
         binding.hubTabs.getTabAt(1)?.select()
         selectTab(1)
@@ -75,6 +77,8 @@ class AutomationActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         musicPanel.bind(binding)
+        binding.btnCommunication.setOnClickListener { communicationSettings() }
+        binding.btnScheduleMusic.setOnClickListener { musicPanel.edit(null) }
         binding.btnGoal.setOnClickListener { composer.open() }
         binding.btnConditions.setOnClickListener {
             startActivity(android.content.Intent(this, com.example.voicebrainlive.routines.ConditionActivity::class.java))
@@ -91,6 +95,9 @@ class AutomationActivity : AppCompatActivity() {
         // Setup background agent / notion task panel
         scheduled = ScheduledRequestsPanel(this)
         scheduled.attach(binding.scheduledBody)
+        binding.scheduledBody.addView(com.example.voicebrainlive.agent.connected.ConnectedUi.button(
+            this,"♫   ဖုန်းထဲက သီချင်း အချိန်သတ်မှတ်မယ်","requests_local_music"
+        ) { musicPanel.edit(null) },0)
         binding.btnOpenMacros.setOnClickListener { openMacros() }
         binding.btnExactAlarmSettings.setOnClickListener {
             val settings = com.example.voicebrainlive.routines.ExactAlarmPermissionHelper.openExactAlarmSettings(this)
@@ -168,6 +175,27 @@ class AutomationActivity : AppCompatActivity() {
                         showQuickModeResult(AutomationCommandRunner(this@AutomationActivity).run(mode))
                     }
                 }
+            }.show()
+    }
+
+    private fun showCommunicationStatus() {
+        val direct=com.example.voicebrainlive.commands.DirectCommunication.enabled(this)
+        binding.btnCommunication.text="ဖုန်းနှင့် SMS   ·   "+(if(direct) "တိုက်ရိုက်" else "အရင်စစ်မယ်")+"   ›"
+    }
+
+    private fun communicationSettings() {
+        val direct=com.example.voicebrainlive.commands.DirectCommunication
+        val choices=booleanArrayOf(direct.enabled(this),!SettingsActivity.isTestCallMode(this))
+        AlertDialog.Builder(this).setTitle("ဖုန်းနှင့် SMS")
+            .setMultiChoiceItems(arrayOf(
+                "ဖုန်းလော့ခ်ဖွင့်ထားချိန် ကိုယ်တိုင်ခိုင်းတဲ့ ဖုန်းခေါ်မှုနဲ့ SMS ကို အတည်ပြုနိုတီ မတောင်းဘဲ လုပ်မယ်။ အသံမှားကြားရင် မှားပို့နိုင်ပြီး SMS ခ ကျနိုင်ပါတယ်။",
+                "စမ်းသပ်မုဒ် ပိတ်ပြီး ဖုန်းတကယ်ခေါ်မယ်။ ဖုန်းခ ကျနိုင်ပါတယ်။"
+            ),choices) { _,index,on -> choices[index]=on }
+            .setNegativeButton("မပြောင်းပါ",null)
+            .setPositiveButton("သိမ်းမယ်") { _,_ ->
+                if (!direct.configure(this,choices[0],!choices[1]))
+                    Toast.makeText(this,"ဖုန်းလော့ခ်နဲ့ ဆက်တင် သိမ်းခွင့်ကို စစ်ပါ။",Toast.LENGTH_LONG).show()
+                showCommunicationStatus()
             }.show()
     }
 
@@ -306,8 +334,9 @@ class AutomationActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        showCommunicationStatus()
         resumed = true
-        musicPanel.refresh()
+        if (selectedTab==0) musicPanel.refresh()
         refreshSelectedPanel()
         if (binding.macrosPanel.visibility == View.VISIBLE) macros?.loadMacros()
     }
@@ -358,7 +387,7 @@ class AutomationActivity : AppCompatActivity() {
             else -> R.string.hub_agent_tasks_explanation
         })
         binding.tvTabExplanation.visibility = View.VISIBLE
-        if (position == 0 && resumed) musicPanel.refresh()
+        if (position == 0 && resumed) musicPanel.refresh() else musicPanel.pause()
         if (resumed) refreshSelectedPanel()
     }
 

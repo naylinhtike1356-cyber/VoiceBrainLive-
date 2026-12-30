@@ -99,7 +99,7 @@ class NativeAgentSettingsActivity:AppCompatActivity(){
         val directScreen = CheckBox(this).apply {
             tag="native_direct_screen_actions"
             isChecked=NativeAgentSettings.directScreenActions(this@NativeAgentSettingsActivity)
-            text="စကရင် ရွေ့ခြင်း/Back/Home နှင့် အန္တရာယ်မရှိသော ခလုတ်နှိပ်ခြင်းကို အတည်ပြုချက်ထပ်မမေးဘဲ တိုက်ရိုက်လုပ်မည်။ (Send/Delete/Pay/Call/SMS ကို အမြဲကာကွယ်ထားမည်)"
+            text="စကရင် ရွေ့ခြင်း/Back/Home နှင့် အန္တရာယ်မရှိသော ခလုတ်နှိပ်ခြင်းကို အတည်ပြုချက်ထပ်မမေးဘဲ တိုက်ရိုက်လုပ်မည်။ (ဖုန်းနှင့် SMS ကို Automation မုဒ်များမှာ သီးခြားရွေးပါ)"
             setOnCheckedChangeListener { _, checked ->
                 try { NativeAgentSettings.setDirectScreenActions(this@NativeAgentSettingsActivity, checked) }
                 catch (_:Exception) { status.text = SecureSettingsStorage.ERROR }
@@ -160,7 +160,7 @@ class NativeAgentSettingsActivity:AppCompatActivity(){
             val apps=SettingsActivity.getSelectedNotificationApps(this).sorted().joinToString("၊ "){pkg->
                 try{packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg,0)).toString().take(60)}catch(_:Exception){pkg.take(180)}
             }
-            "AI အသံ: ${if(NativeAgentSettings.enabled(this))"ဖွင့်ထားသည်"else "ပိတ်ထားသည် / ပြန်အတည်ပြုရန်လိုသည်"}\nဖတ်မည့် App: $apps\nမော်ဒယ်: ${SettingsActivity.getGeminiModel(this)}\nဖုန်းခေါ်ခွင့်: ${if(call)"ရရှိ"else "မရသေး"} · Contacts: ${if(contacts)"ရရှိ"else "မရသေး"}\nဖုန်းမုဒ်: ${if(SettingsActivity.isTestCallMode(this))"စမ်းသပ်မှုသာ"else "မူလအတည်ပြုချက်ပြီးမှ တကယ်ခေါ်မည်"}\nနောင်နှိုးစက်: ${if(NativeAgentSettings.phoneClockOnly(this))"ဖုန်း Clock သာ"else "Clock နှင့် Luma"}\nနောက်ဆုံးအသံအခြေအနေ: ${AgentNotificationAudio.statusText(NativeAgentSettings.status(this))}"}
+            "AI အသံ: ${if(NativeAgentSettings.enabled(this))"ဖွင့်ထားသည်"else "ပိတ်ထားသည် / ပြန်အတည်ပြုရန်လိုသည်"}\nဖတ်မည့် App: $apps\nမော်ဒယ်: ${SettingsActivity.getGeminiModel(this)}\nဖုန်းခေါ်ခွင့်: ${if(call)"ရရှိ"else "မရသေး"} · Contacts: ${if(contacts)"ရရှိ"else "မရသေး"}\nဖုန်းမုဒ်: ${if(SettingsActivity.isTestCallMode(this))"စမ်းသပ်မှုသာ"else "ဖုန်းတကယ်ခေါ်မည်"}\nနောင်နှိုးစက်: ${if(NativeAgentSettings.phoneClockOnly(this))"ဖုန်း Clock သာ"else "Clock နှင့် Luma"}\nနောက်ဆုံးအသံအခြေအနေ: ${AgentNotificationAudio.statusText(NativeAgentSettings.status(this))}"}
         catch(_:Exception){SecureSettingsStorage.ERROR}
         status.append("\nနိုတီဖတ်စနစ်  •  "+if(listener) "ချိတ်ဆက်ထားသည်" else "ဖတ်ခွင့်နှင့် ချိတ်ဆက်မှု စစ်ပါ")
         status.append("\nစကရင်ပိတ်ချိန်  •  "+if(NativeAgentSettings.allowLocked(this)) "ဖတ်မည်" else "မဖတ်ပါ")

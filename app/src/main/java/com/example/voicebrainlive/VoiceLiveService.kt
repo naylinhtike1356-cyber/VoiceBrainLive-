@@ -694,6 +694,11 @@ class VoiceLiveService : Service() {
             if (!client.bindAuthorizationSession(fresh) {
                 phoneExecutor?.invalidateApprovals()
                 phoneExecutor = fresh
+                if (!isNotificationSession && agentSpeechTicket == null) client.explicitCommunication = { command, recipient, body ->
+                    if (geminiClient === client && !isNotificationSession && agentSpeechTicket == null && phoneExecutor === fresh)
+                        fresh.executeExplicit(command,recipient,body)
+                    else "BLOCKED: Manual conversation required."
+                }
             }) return@connected
             isConnected = true
             currentStatusText = "Connected"
@@ -1113,7 +1118,7 @@ class VoiceLiveService : Service() {
 
     fun sendTextInput(text: String) {
         val messageRequest = com.example.voicebrainlive.commands.ReviewedMessageInput.target(text) != null
-        currentUserInput = if (messageRequest) "စာပို့ရန် အတည်ပြုချက်" else if (com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null) "ခေါ်ဆိုရန် အတည်ပြုချက်" else "⌨️ $text"
+        currentUserInput = if (messageRequest) "စာပို့ရန် အမိန့်" else if (com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null) "ဖုန်းခေါ်ရန် အမိန့်" else "⌨️ $text"
         val hasRoutine = com.example.voicebrainlive.routines.RoutineStorage.matchingVoiceRoutines(this, text).isNotEmpty()
         if (messageRequest || hasRoutine || OfflineCommandMatcher.matchDirectAction(text) != null || com.example.voicebrainlive.commands.ReviewedCallInput.target(text) != null || com.example.voicebrainlive.commands.CompoundCommandExecutor.parseSteps(text) != null) {
             // This method receives direct user text, never model/proactive tool-result text.
@@ -1121,9 +1126,9 @@ class VoiceLiveService : Service() {
             serviceScope.launch {
                 val result = com.example.voicebrainlive.usecases.AutomationCommandRunner(this@VoiceLiveService).runVoiceRoutine(text)
                     ?: com.example.voicebrainlive.commands.ReviewedMessageInput.execute(text,
-                    { phoneExecutor === executor && serviceJob.isActive }, executor::executeAsync)
+                    { phoneExecutor === executor && serviceJob.isActive }, executor::executeExplicit)
                     ?: com.example.voicebrainlive.commands.ReviewedCallInput.execute(text,
-                    { phoneExecutor === executor && serviceJob.isActive }, executor::executeAsync) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(text,
+                    { phoneExecutor === executor && serviceJob.isActive }, executor::executeExplicit) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(text,
                     { phoneExecutor === executor && serviceJob.isActive }, executor::executeAsync) ?: com.example.voicebrainlive.commands.CompoundCommandExecutor.execute(text,
                     { phoneExecutor === executor && serviceJob.isActive }, executor::executeAsync)
                 if (result != null) {

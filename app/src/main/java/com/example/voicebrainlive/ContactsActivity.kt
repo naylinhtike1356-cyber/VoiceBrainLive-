@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.example.voicebrainlive.commands.ApprovalUiLease
+import com.example.voicebrainlive.commands.DirectCommunication
 import com.example.voicebrainlive.commands.QuickContactStore
 import com.example.voicebrainlive.commands.SensitiveActionGuard
 import com.example.voicebrainlive.ui.components.ContactsScreen
@@ -259,16 +260,14 @@ class ContactsActivity : ComponentActivity() {
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("SMS  ·  ${contact.name}").setMessage(contact.phone)
             .setView(input).setNegativeButton("မပို့ပါ",null)
-            .setPositiveButton("စာပြန်စစ်မယ်",null).show()
+            .setPositiveButton(if (DirectCommunication.enabled(this)) "SMS ပို့မယ်" else "စာပြန်စစ်မယ်",null).show()
         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val text = input.text.toString()
             if (text.isBlank()) { input.error = input.hint; return@setOnClickListener }
             dialog.dismiss()
             lifecycleScope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    SensitiveActionGuard.run(this@ContactsActivity,approvalSession,"send_sms",contact.name,text) {
-                        "BLOCKED"
-                    }
+                    sendFromContact("send_sms",contact,text)
                 }
                 if (!result.startsWith("NEEDS_APPROVAL")) Toast.makeText(this@ContactsActivity,result,Toast.LENGTH_LONG).show()
             }
@@ -289,11 +288,22 @@ class ContactsActivity : ComponentActivity() {
         launchCall(contact)
     }
 
+    private suspend fun sendFromContact(command:String, contact:Contact, content:String?):String {
+        val direct=DirectCommunication.enabled(this)
+        // A numeric display name can be another valid number. Use only the number shown on this card.
+        val target = if (direct) com.example.voicebrainlive.commands.ActionTargetResolver.phone(contact.phone)
+            ?: return "BLOCKED: Invalid contact number" else contact.name
+        return DirectCommunication.dispatch(this,command,target,content,{
+            SensitiveActionGuard.store.epoch(approvalSession)!=null &&
+                direct == DirectCommunication.enabled(this) && prefs.getString(contact.name,null)==contact.phone
+        }) {
+            SensitiveActionGuard.run(this,approvalSession,command,contact.name,content) { "BLOCKED" }
+        }
+    }
+
     private fun launchCall(contact: Contact) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val output = SensitiveActionGuard.run(
-                this@ContactsActivity, approvalSession, "make_call", contact.name, null
-            ) { "BLOCKED: Legacy manual call disabled." }
+            val output = sendFromContact("make_call",contact,null)
             withContext(Dispatchers.Main) {
                 Toast.makeText(this@ContactsActivity, output, Toast.LENGTH_LONG).show()
             }

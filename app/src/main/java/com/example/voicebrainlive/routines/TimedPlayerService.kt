@@ -22,6 +22,7 @@ class TimedPlayerService : Service() {
     private var title = ""
     private var checkOnly = false
     private var lastId = 0
+    private var startup=0L
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -53,8 +54,13 @@ class TimedPlayerService : Service() {
             finish(Result.INTERRUPTED)
             return START_NOT_STICKY
         }
-        if (player != null && intent.getBooleanExtra("check", false)) return START_NOT_STICKY
+        val handoff=intent.getLongExtra("startup",0L)
+        if (player != null && intent.getBooleanExtra("check", false)) {
+            PlaybackStartup.release(handoff)
+            return START_NOT_STICKY
+        }
         if (player != null) release(Result.INTERRUPTED)
+        startup=handoff
         routineId = intent.getIntExtra("id", 0)
         title = intent.getStringExtra("title").orEmpty().take(80)
         checkOnly = intent.getBooleanExtra("check", false)
@@ -106,10 +112,22 @@ class TimedPlayerService : Service() {
                     val volume = if (checkOnly) 0f else 0.65f
                     mp.setVolume(volume, volume)
                     mp.start()
-                    check(mp.isPlaying)
+                    PlaybackStartup.release(startup)
+                    startup=0L
+                    // Some OEMs report isPlaying=false transiently while the output route wakes.
+                    main.postDelayed({
+                        if (mp===player && !runCatching { mp.isPlaying }.getOrDefault(false)) finish(Result.FAILED)
+                    },1500L)
                     val status = Status(title, SystemClock.elapsedRealtime() + ms, routineId, checkOnly)
                     active = status
-                    TimedMusic.preferences(this).edit().putString("last", if (checkOnly) "အသံမထွက်ဘဲ စမ်းနေပါတယ်" else "သီချင်းဖွင့်ထားပါတယ်").apply()
+                    val muted=audio.getStreamVolume(AudioManager.STREAM_MUSIC)==0
+                    TimedMusic.preferences(this).edit()
+                        .putBoolean("last_screen_off",!getSystemService(PowerManager::class.java).isInteractive)
+                        .putString("last", when {
+                            checkOnly -> "အသံမထွက်ဘဲ စမ်းနေပါတယ်"
+                            muted -> "ဖွင့်ထားပါတယ်။ မီဒီယာအသံ 0 ဖြစ်နေပါတယ်။"
+                            else -> "သီချင်းဖွင့်ထားပါတယ်"
+                        }).apply()
                     startForeground(NOTICE, notification(if (checkOnly) "စမ်းသပ်နေပါတယ်" else "အလိုအလျောက် ပိတ်ရန်", ms))
                     main.postDelayed({
                         if (mp === player) finish(if (runCatching { mp.isPlaying }.getOrDefault(false)) Result.COMPLETED else Result.FAILED)
@@ -142,6 +160,8 @@ class TimedPlayerService : Service() {
 
     private fun release(result: Result) {
         main.removeCallbacksAndMessages(null)
+        PlaybackStartup.release(startup)
+        startup=0L
         active = null
         player?.release()
         player = null
@@ -156,7 +176,10 @@ class TimedPlayerService : Service() {
             Result.BLOCKED -> "ဖွင့်ခွင့် မရပါ။ အခြား player ကို စစ်ပါ"
             else -> "အသံဖိုင် မဖွင့်နိုင်ပါ။ ဖိုင်ပြန်ရွေးပါ"
         }
-        TimedMusic.preferences(this).edit().putString("last", status).apply()
+        val prefs=TimedMusic.preferences(this)
+        val prefix=if (result==Result.COMPLETED && prefs.getBoolean("last_screen_off",false))
+            "စကရင်ပိတ်ချိန် စတင်ခဲ့သည် • " else ""
+        prefs.edit().putString("last",prefix+status).apply()
     }
     private fun finish(result: Result) {
         release(result)

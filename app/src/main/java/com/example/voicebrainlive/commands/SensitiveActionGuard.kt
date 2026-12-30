@@ -45,6 +45,11 @@ object SensitiveActionGuard {
         }
         val epoch = store.epoch(session) ?: return "BLOCKED: Session closed; request in a fresh session."
         val canonicalCmd = CommandSafetyPolicy.canonical(command)
+        // When direct mode is selected, a tool without a matching local instruction cannot
+        // substitute model-supplied recipients or leave a duplicate approval notification.
+        if (canonicalCmd in setOf("make_call","send_sms") && DirectCommunication.enabled(context)) {
+            return "BLOCKED: လက်ခံသူနဲ့ အမိန့်အတိအကျကို ပြန်ပြောပါ။ Do not retry automatically."
+        }
         val isSafeNavAction = canonicalCmd == "perform_system_action" &&
             (target ?: value)?.trim()?.lowercase(java.util.Locale.ROOT) in setOf(
                 "back", "home", "recents", "notifications", "quick_settings"
@@ -81,7 +86,7 @@ object SensitiveActionGuard {
         val pending = synchronized(this) {
             if (tapOnly(operation.snapshot.command)) {
                 store.awaitingReview(session, operation.snapshot)?.let {
-                    return "NEEDS_APPROVAL: ${it.id}. အတည်ပြုရန် နိုတီတစ်ခု ရှိပြီးသားပါ။ Do not retry or ask for voice confirmation."
+                    return "NEEDS_APPROVAL: ${it.id}. အတည်ပြုရန် တောင်းဆိုချက် ရှိပြီးသားပါ။ Do not retry or ask for voice confirmation."
                 }
             }
             val record = store.requestIfCurrent(session, operation.snapshot, epoch) ?: return@synchronized null
@@ -90,12 +95,14 @@ object SensitiveActionGuard {
             record
         }
         if (pending == null) return "BLOCKED: Session invalidated during target preparation."
+        val launchingOwner = ApprovalUiLease.resumedLease()
+        val inline = tapOnly(operation.snapshot.command) && ApprovalUiLease.current(launchingOwner) &&
+            !com.example.voicebrainlive.notifications.AgentNotificationAudio.screenPrivate(context)
         val item = AutomationApprovalQueue.enqueue(
             context, command, target, value,
             if (tapOnly(operation.snapshot.command)) "Unlocked review and tap" else "Explicit tap + biometric required",
-            pending.id, operation.snapshot.preview()
+            pending.id, operation.snapshot.preview(),postNotice=!inline
         )
-        val launchingOwner = ApprovalUiLease.resumedLease()
         // Foreground UI only. Background/locked work remains pending via notification.
         Handler(Looper.getMainLooper()).post {
             val locked = (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isDeviceLocked == true
@@ -104,9 +111,14 @@ object SensitiveActionGuard {
                     context.startActivity(Intent(context, AutomationApprovalActivity::class.java)
                         .putExtra(AutomationApprovalActivity.EXTRA_APPROVAL_ID, item.id)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: Exception) { /* pending notification remains the entry point */ }
+                } catch (_: Exception) {
+                    if (inline) runCatching { AutomationApprovalNotification.show(context,item) }
+                }
+            } else if (inline && store.pending(pending.id)!=null) {
+                runCatching { AutomationApprovalNotification.show(context,item) }
             }
         }
+        if (inline) return "NEEDS_APPROVAL: ${pending.id}. လက်ခံသူကို ဖုန်းပေါ်မှာ စစ်ပါ။ Do not retry."
         return "NEEDS_APPROVAL: ${pending.id}. ဖုန်းပေါ်က အတည်ပြုရန် နိုတီကို နှိပ်ပြီး စစ်ပေးပါ။ Do not retry or ask for voice confirmation."
     }
 

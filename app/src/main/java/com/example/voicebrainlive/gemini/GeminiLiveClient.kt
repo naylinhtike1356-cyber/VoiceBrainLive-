@@ -94,6 +94,8 @@ class GeminiLiveClient(
     /** Local agent display only; never append to provider transcript/history/summary. */
     override var onAgentTranscript: ((text: String, current: () -> Boolean) -> Unit)? = null
     override var onInputTranscript: ((text: String) -> Unit)? = null
+    // Installed only by manual conversations. Model JSON cannot set this callback.
+    internal var explicitCommunication: (suspend (String,String,String?) -> String)? = null
     internal var notificationRecipient: ((String) -> String?)? = null
     override var onOutputTranscript: ((text: String) -> Unit)? = null
     override var onTurnComplete: (() -> Unit)? = null
@@ -884,10 +886,15 @@ class GeminiLiveClient(
                 args.put("command_type", "run_saved_routine")
             }
             val recipe = input?.recipe()
+            var direct: Triple<String,String,String?>? = null
             if (name == "execute_phone_command") {
                 val cmd = com.example.voicebrainlive.commands.CommandSafetyPolicy.canonical(args.optString("command_type"))
                 val spoken = input?.currentText()
-                // Local parsing supplies the actual user fields. All outgoing actions still require review.
+                // Read from this turn only, never from the tool's proposed recipient or message.
+                if (explicitCommunication!=null && spoken!=null && cmd in setOf("make_call","send_sms","send_messenger","send_whatsapp")) {
+                    direct=com.example.voicebrainlive.commands.DirectCommunication.parse(spoken)
+                        ?.takeIf { it.first==cmd && input?.takeAutomationInput()!=null }
+                }
                 if (cmd == "make_call" && spoken != null)
                     com.example.voicebrainlive.commands.ReviewedCallInput.target(spoken)?.let { args.put("target",it) }
                 if (cmd in setOf("send_sms", "send_messenger", "send_whatsapp")) {
@@ -906,9 +913,9 @@ class GeminiLiveClient(
             val automationInput = if (automation) input?.takeAutomationInput() else null
             val phrase = if (!automation && com.example.voicebrainlive.learning.IntentPatternLearner.supportsShortcut(args.optString("command_type")))
                 input?.firstToolPhrase() else null
-            val allowTool = automation || input?.admitNormalTool() != false
+            val allowTool = direct!=null || automation || input?.admitNormalTool() != false
             transportFor(epoch, destination)?.offerTool(OrderedVoiceTransport.Call(
-                id, name, args.toString(), recipe, automationInput, !allowTool, phrase
+                id, name, args.toString(), recipe, automationInput, !allowTool, phrase, direct
             ))
         }
     }
@@ -1059,6 +1066,11 @@ class GeminiLiveClient(
         if (call.suppressAfterAutomation) return "BLOCKED: ဒီစကားအတွက် လုပ်ဆောင်ချက်အစီအစဉ် တစ်ခု လက်ခံထားပြီးပါပြီ။"
         if (call.name == "execute_phone_command") {
             val command = args.optString("command_type")
+            call.explicitCommunication?.let { (cmd,recipient,body) ->
+                if (com.example.voicebrainlive.commands.CommandSafetyPolicy.canonical(command)!=cmd)
+                    return "BLOCKED: Command changed."
+                return explicitCommunication?.invoke(cmd,recipient,body) ?: "BLOCKED: Conversation ended."
+            }
             if (command == "run_saved_routine" || command == "run_compound_command") {
                 val input = call.automationInput
                     ?: return "BLOCKED: အမိန့်အစုံကို အပြည့်အစုံ ပြန်ပြောပေးပါ။"

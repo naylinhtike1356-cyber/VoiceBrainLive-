@@ -56,6 +56,7 @@ object ActionTargetResolver {
             return PhoneTarget(number, "quick:${quick.single().key}:$number", trimmed, captured.revision)
         }
         if (quick.isNotEmpty()) return null
+        if (!allowAlias && trimmed.all { it.isDigit() || it in " -+()" }) return null
         parseQuickIndex(trimmed)?.let { index ->
             val sortedQuick = prefs.all.entries
                 .filter { it.value is String }
@@ -109,21 +110,24 @@ object ActionTargetResolver {
     private fun permission(context: Context, name: String) =
         ContextCompat.checkSelfPermission(context, name) == PackageManager.PERMISSION_GRANTED
 
-    suspend fun prepare(context: Context, command: String, target: String?, value: String?): SensitiveActionGuard.Operation? {
+    suspend fun prepare(context: Context, command: String, target: String?, value: String?): SensitiveActionGuard.Operation? =
+        prepare(context, command, target, value, true)
+
+    internal suspend fun prepare(context: Context, command: String, target: String?, value: String?, allowAlias:Boolean): SensitiveActionGuard.Operation? {
         val canonical = CommandSafetyPolicy.canonical(command)
         val recipient = target?.takeIf { it.isNotBlank() }
         val content = value // exact UTF-16 string: do not trim, case-fold or normalize
         when (canonical) {
             "make_call", "send_sms" -> {
                 val raw = recipient ?: return null
-                val resolved = resolvePhone(context, raw) ?: return null
+                val resolved = resolvePhone(context, raw, allowAlias) ?: return null
                 if (canonical == "send_sms" && content.isNullOrBlank()) return null
                 val required = if (canonical == "send_sms") Manifest.permission.SEND_SMS else Manifest.permission.CALL_PHONE
                 val simulation = canonical == "make_call" && SettingsActivity.isTestCallMode(context)
                 val snapshot = ActionSnapshot(canonical, resolved.label, if (canonical == "send_sms") "Android SMS" else "Android Phone",
                     resolved.id, content, if (canonical == "send_sms") "Send this exact message to ${resolved.number}" else if(simulation) "SIMULATION only; do not place a call to ${resolved.number}" else "Call ${resolved.number}")
                 return SensitiveActionGuard.Operation(snapshot,
-                    { permission(context, required) && resolvePhone(context, raw) == resolved &&
+                    { permission(context, required) && resolvePhone(context, raw, allowAlias) == resolved &&
                         (canonical != "make_call" || SettingsActivity.isTestCallMode(context) == simulation) }, {
                         coroutineContext.ensureActive()
                         if(canonical == "make_call" && SettingsActivity.isTestCallMode(context) != simulation)

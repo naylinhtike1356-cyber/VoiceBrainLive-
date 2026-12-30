@@ -32,6 +32,12 @@ internal object TimedMusic {
             .replace("မီနစ်","မိနစ်").map { if (it in '၀'..'၉') '0' + (it - '၀') else it }.joinToString("")
         if (rejected.containsMatchIn(s)) return null
         if (s in setOf("play my usual music", "ပုံမှန်သီချင်းဖွင့်ပေး", "အရင်လိုသီချင်းဖွင့်ပေး")) return Plan(null, usual)
+        // A start time alone uses the user's last local duration. Never infer an immediate start.
+        val startOnly=Regex("""(.+?)\s+play (?:my |local )?music""").matchEntire(s)?.groupValues?.get(1)
+        if (startOnly!=null && usual in 1..180 && (':' in startOnly || startOnly.endsWith("am") || startOnly.endsWith("pm"))) {
+            val at=RoutineTime.parse(startOnly) ?: return null
+            return Plan(at,usual,!repeats.containsMatchIn(startOnly))
+        }
         val en = english.matchEntire(s)
         val prefix: String
         val minutes: Int
@@ -48,7 +54,9 @@ internal object TimedMusic {
                 .replace("ဖွင့်ပေးပြီးတော့","ဖွင့်ပြီး").replace("ကြာတဲ့အခါ","ကြာရင်")
                 .replace("အလိုအလျောက်","").replace("ပြန်ပိတ်လိုက်","ပြန်ပိတ်")
             val m = play.matchEntire(body) ?: durationFirst.matchEntire(body)
-            if (m != null) minutes = m.groupValues[1].toInt() * if (m.groupValues[2] == "နာရီ") 60 else 1
+            if (prefix.isNotBlank() && body in setOf("သီချင်းဖွင့်","သီချင်းလေးဖွင့်","သီချင်းကိုဖွင့်","သီချင်းဖွင့်လိုက်"))
+                minutes = usual
+            else if (m != null) minutes = m.groupValues[1].toInt() * if (m.groupValues[2] == "နာရီ") 60 else 1
             else {
                 val until = Regex("""သီချင်း(?:ကို)?ဖွင့်(?:ပြီး|ပီး)(.+?)(?:မှာ)?(?:ပြန်)?ပိတ်""").matchEntire(body) ?: return null
                 val explicitEnd = until.groupValues[1]
@@ -109,11 +117,48 @@ internal object TimedMusic {
 
     fun start(c: Context, item: RoutineStorage.RoutineItem, at: Long): Boolean {
         if (item.sleepTimerMinutes !in 1..180 || item.type != TYPE) return false
-        return runCatching {
+        val startup = if (at>0L) PlaybackStartup.acquire(c) else 0L
+        val started=runCatching {
             c.startForegroundService(Intent(c, TimedPlayerService::class.java)
+                .putExtra("startup",startup)
                 .putExtra("id", item.id).putExtra("uri", item.audioUri).putExtra("title", item.musicQuery)
                 .putExtra("at", at).putExtra("minutes", item.sleepTimerMinutes)
                 .putExtra("check", item.message == TEST)) != null
         }.getOrDefault(false)
+        if (!started) PlaybackStartup.release(startup)
+        return started
+    }
+
+    /** The older generic editor could save a bare music command that tried to launch a UI.
+     * Leave named tracks, app requests and compound modes alone. */
+    fun localSchedule(c: Context, item: RoutineStorage.RoutineItem): RoutineStorage.RoutineItem? {
+        if (item.type==TYPE) return item
+        if (item.type !in setOf("music","play_music") || item.actionsSequence.isNotBlank() ||
+            item.musicQuery.isNotBlank() || item.message.isNotBlank() ||
+            item.volumePercent>=0 || item.ringerMode.isNotBlank()) return null
+        return item.copy(type=TYPE,audioUri=source(c),musicQuery=title(c),useLiveAgent=false,
+            sleepTimerMinutes=item.sleepTimerMinutes.takeIf { it in 1..180 } ?: duration(c))
+    }
+}
+
+/** AlarmManager releases its CPU lock when onReceive returns. Bridge only the short gap
+ * until MediaPlayer.start acquires its own lock, without switching on the display. */
+internal object PlaybackStartup {
+    private val pending=mutableMapOf<Long,android.os.PowerManager.WakeLock>()
+    private var serial=0L
+    @Synchronized fun acquire(c:Context):Long {
+        val id=++serial
+        return runCatching {
+            val lock=c.getSystemService(android.os.PowerManager::class.java)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"VoiceBrain:ScheduledAudio")
+            lock.acquire(30_000L)
+            pending[id]=lock
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({release(id)},30_000L)
+            id
+        }.getOrDefault(0L)
+    }
+    @Synchronized fun release(id:Long) {
+        val lock=pending.remove(id) ?: return
+        runCatching { if (lock.isHeld) lock.release() }
     }
 }

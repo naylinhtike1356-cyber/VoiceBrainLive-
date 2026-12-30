@@ -24,13 +24,13 @@ object AutomationApprovalQueue {
     )
 
     @Synchronized
-    fun enqueue(context: Context, command: String, target: String?, value: String?, reason: String, id: String = UUID.randomUUID().toString(), exactPreview: String = ""): PendingApproval {
+    fun enqueue(context: Context, command: String, target: String?, value: String?, reason: String, id: String = UUID.randomUUID().toString(), exactPreview: String = "", postNotice:Boolean = true): PendingApproval {
         val now = System.currentTimeMillis()
         val item = PendingApproval(id, command, target, value, reason, now, now + EXPIRY_MS, exactPreview)
         val items = read(context).filter { it.expiresAt > now }.toMutableList()
         items += item
         write(context, items.takeLast(MAX_ITEMS))
-        try { AutomationApprovalNotification.show(context, item) } catch (_: SecurityException) { /* pending remains, no execution */ }
+        if (postNotice) try { AutomationApprovalNotification.show(context, item) } catch (_: SecurityException) { /* pending remains, no execution */ }
         return item
     }
 

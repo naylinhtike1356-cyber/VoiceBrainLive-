@@ -1080,6 +1080,8 @@ class SettingsActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         if (!settingsStorageReady || !::binding.isInitialized) return
+        // The Automation hub can update the same test-call preference.
+        binding.switchTestCallMode.isChecked = securePrefs.getBoolean(KEY_TEST_CALL_MODE, false)
         // Refresh notification access status whenever we come back from settings
         updateNotificationAccessStatus()
         binding.switchBubble.isChecked = BubblePrefs.isEnabled(this)

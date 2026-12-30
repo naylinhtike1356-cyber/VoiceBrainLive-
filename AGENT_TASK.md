@@ -1,5 +1,11 @@
 # AGENT_TASK: Active Task & Handover Board
 
+## VoiceBrainLive 1.13.0 • Direct communication and screen-off music
+
+- Codex [x] DONE • Checked local ea2c390, GitHub main and both release channels at v1.12.0 (38). Added opt-in direct unlocked phone/SMS for explicit commands, shared local music scheduling and bounded startup wake lock. Kept separate call simulation control and third-party app review.
+- Verified :app:compileDebugKotlin :app:testDebugUnitTest :app:lintVitalRelease :app:assembleRelease. 1,320 tests passed across 152 suites with zero skips. Robolectric covers direct actions, duplicate/locked requests and alarm handoff. Physical device was unavailable during build. No real calls or SMS.
+- Original signing certificate and release assets verified. v1.13.0 (39) SHA-256 f1425c960cddb72d22945969e1f16266eeda22563e3c31a2a34ea60cbfcc7e90.
+
 ## VoiceBrainLive 1.12.0 • Editable modes and communication
 
 - Codex [x] DONE • Baseline 42c8394, app feed and GitHub 1.11.0 (37). Added editable mode variants, time windows, power saver and battery ranges, reusable card UI, Quick Contacts SMS, reviewed notification replies and media. Calls, SMS and app drafts require one unlocked review tap. Test-call mode is preserved.

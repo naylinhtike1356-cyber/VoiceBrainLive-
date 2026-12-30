@@ -67,7 +67,7 @@ internal class MusicPanel(private val host: AutomationActivity, private val chan
     }
 
     fun refresh() {
-        val first = RoutineStorage.getAll(host).filter { it.enabled && it.type == TimedMusic.TYPE }
+        val first = RoutineStorage.getAll(host).filter { it.enabled && TimedMusic.localSchedule(host,it)!=null }
             .mapNotNull { RoutineScheduler.currentSchedule(host, it.id)?.at?.takeIf { time -> time > 0 } }.minOrNull()
         next = first?.let { "နောက်တစ်ကြိမ် • ${clock(it)}" }.orEmpty()
         pause()
@@ -80,7 +80,6 @@ internal class MusicPanel(private val host: AutomationActivity, private val chan
             if (lastActive && playing == null) {
                 lastActive = false
                 refresh()
-                changed()
                 return
             }
             lastActive = playing != null
@@ -108,6 +107,13 @@ internal class MusicPanel(private val host: AutomationActivity, private val chan
         val form = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL; setPadding(pad,pad/2,pad,pad/2) }
         fun label(s: String) = TextView(host).apply { text = s; setPadding(0,pad/2,0,pad/3); form.addView(this) }
         fun button(s: String) = Button(host).apply { text = s; isAllCaps = false; form.addView(this) }
+        label("ဖုန်းထဲက ဖိုင်ကို မျက်နှာပြင်ပိတ်ထားလည်း ဖွင့်ပါမယ်။ မီဒီယာအသံနဲ့ Bluetooth ကို စစ်ပါ။")
+        if (!ExactAlarmPermissionHelper.canScheduleExactAlarms(host)) {
+            button("တိကျချိန်အတွက် Alarms & reminders ခွင့်ပေးရန်").setOnClickListener {
+                runCatching { host.startActivity(ExactAlarmPermissionHelper.openExactAlarmSettings(host)) }
+                    .onFailure { tell("Android Settings မှာ Alarms & reminders ကို စစ်ပါ။") }
+            }
+        }
         val track = label(title)
         track.textSize = 18f
         fileChosen = { file, name -> uri = file; title = name; track.text = name }
@@ -174,8 +180,8 @@ internal class MusicPanel(private val host: AutomationActivity, private val chan
             TimedMusic.remember(host, item)
             dialog.dismiss()
             tell(result)
-            refresh()
-            changed()
+            if (immediate) refresh()
+            if (!immediate) changed()
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { submit(false) }
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { submit(true) }

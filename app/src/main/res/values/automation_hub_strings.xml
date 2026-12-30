@@ -10,7 +10,7 @@
     <string name="hub_macros_tab">အသံ မက်ခရိုများ</string>
     <string name="hub_modes_heading">အမြန်စတင်ရန်</string>
     <string name="hub_routines_heading">ကိုယ်ပိုင် အချိန်ဇယား</string>
-    <string name="hub_agent_tasks_heading">Agent အလုပ်များ</string>
+    <string name="hub_agent_tasks_heading">App နှင့် AI အလုပ်များ</string>
     <string name="hub_scheduled_heading">အချိန်ကိုက် အေဂျင့် အလုပ်များ (Agent Tasks &amp; Notion)</string>
     <string name="hub_macros_heading">အသံ မက်ခရိုများ (Voice Macros)</string>
     <string name="hub_labs">စမ်းသပ်ခန်းနှင့် ချိတ်ဆက်မှုများ (Labs &amp; Connections)</string>
@@ -25,9 +25,9 @@
     <string name="hub_connected_tasks">ကျွန်ုပ်၏ အလုပ်များ</string>
     <string name="hub_schedule_description">App၊ သီချင်းနှင့် AI အလုပ် အချိန်သတ်မှတ်ရန်</string>
     <string name="hub_scheduled_legacy_label">အချိန်သတ်မှတ် အလုပ်များ</string>
-    <string name="hub_modes_explanation">ကိုယ်ပိုင်အလုပ် ဖန်တီးဖို့ အပေါ်က လုပ်ချင်တာရေးမယ် ကို နှိပ်ပါ။</string>
-    <string name="hub_routines_explanation">နောက်တစ်ကြိမ် လုပ်မယ့်အချိန်နဲ့ နောက်ဆုံးရလဒ်</string>
-    <string name="hub_agent_tasks_explanation">App ဖွင့်ဖို့နဲ့ AI မူကြမ်း ဆက်လုပ်ဖို့ သင့်အတည်ပြုချက် လိုပါတယ်။</string>
+    <string name="hub_modes_explanation">မုဒ်တစ်ခုကို အခုစပါ။ ပြင်ပြီး သိမ်းထားတာတွေကို အချိန်ဇယားမှာ တွေ့နိုင်ပါတယ်။</string>
+    <string name="hub_routines_explanation">သီချင်း၊ မုဒ်၊ သတိပေးချက်တွေရဲ့ စချိန်၊ ထပ်လုပ်မယ့်နေ့နဲ့ ရလဒ်ကို စီမံပါ။</string>
+    <string name="hub_agent_tasks_explanation">App ဖွင့်ရန်၊ AI စာမူပြင်ရန်နှင့် Notion အကျဉ်းချုပ်များ။ ဖုန်းထဲက သီချင်းအတွက် အောက်က ခလုတ်ကို သုံးပါ။</string>
     <string name="hub_scheduled_explanation">နောက်ခံတွင် ကိုယ်တိုင်လည်ပတ်မည့် Agent Tasks များနှင့် Notion မှတ်တမ်းအလုပ်များကို စီမံနိုင်သည်။</string>
     <string name="hub_macros_explanation">အသံဖြင့် စကားစုပြောလိုက်သည်နှင့် လုပ်ဆောင်ချက်များကို ဆက်တိုက် ဆောင်ရွက်မည်။</string>
     <string name="hub_reminder_elapsed">သတ်မှတ်ချိန် ကျော်သွားပြီ</string>

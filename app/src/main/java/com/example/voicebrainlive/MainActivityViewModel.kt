@@ -126,9 +126,9 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
             return@withContext formatLocalCommandResult(it)
         }
         com.example.voicebrainlive.commands.ReviewedMessageInput.execute(text,
-            { phoneExecutor === executor },executor::executeAsync)?.let{return@withContext formatLocalCommandResult(it)}
+            { phoneExecutor === executor },executor::executeExplicit)?.let{return@withContext formatLocalCommandResult(it)}
         com.example.voicebrainlive.commands.ReviewedCallInput.execute(text,
-            { phoneExecutor === executor },executor::executeAsync)?.let{return@withContext formatLocalCommandResult(it)}
+            { phoneExecutor === executor },executor::executeExplicit)?.let{return@withContext formatLocalCommandResult(it)}
         com.example.voicebrainlive.commands.OfflineDirectCommands.execute(text,
             { phoneExecutor === executor }, executor::executeAsync)?.let { return@withContext formatLocalCommandResult(it) }
         com.example.voicebrainlive.commands.CompoundCommandExecutor.execute(text,
@@ -154,8 +154,8 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
         if (trimmed.isBlank()) return
 
         val privateRequest = when {
-            com.example.voicebrainlive.commands.ReviewedMessageInput.target(trimmed) != null -> "စာပို့ရန် အတည်ပြုချက်"
-            com.example.voicebrainlive.commands.ReviewedCallInput.target(trimmed) != null -> "ခေါ်ဆိုရန် အတည်ပြုချက်"
+            com.example.voicebrainlive.commands.ReviewedMessageInput.target(trimmed) != null -> "စာပို့ရန် အမိန့်"
+            com.example.voicebrainlive.commands.ReviewedCallInput.target(trimmed) != null -> "ဖုန်းခေါ်ရန် အမိန့်"
             else -> null
         }
         currentUserInput = privateRequest ?: trimmed
@@ -168,9 +168,9 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
             val executor = ensurePhoneExecutor()
             val direct = com.example.voicebrainlive.usecases.AutomationCommandRunner(app).runVoiceRoutine(trimmed)
                 ?: com.example.voicebrainlive.commands.ReviewedMessageInput.execute(trimmed,
-                { phoneExecutor === executor },executor::executeAsync)
+                { phoneExecutor === executor },executor::executeExplicit)
                 ?: com.example.voicebrainlive.commands.ReviewedCallInput.execute(trimmed,
-                { phoneExecutor === executor },executor::executeAsync) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(trimmed,
+                { phoneExecutor === executor },executor::executeExplicit) ?: com.example.voicebrainlive.commands.OfflineDirectCommands.execute(trimmed,
                 { phoneExecutor === executor }, executor::executeAsync) ?: com.example.voicebrainlive.commands.CompoundCommandExecutor.execute(trimmed,
                 { phoneExecutor === executor }, executor::executeAsync)
             if (direct != null) {
@@ -455,6 +455,11 @@ class MainActivityViewModel(application: Application) : AndroidViewModel(applica
             if (!gc.bindAuthorizationSession(fresh) {
                 if (::phoneExecutor.isInitialized) phoneExecutor.invalidateApprovals()
                 phoneExecutor = fresh
+                gc.explicitCommunication = { command, recipient, body ->
+                    if (geminiClient === gc && phoneExecutor === fresh)
+                        fresh.executeExplicit(command,recipient,body)
+                    else "BLOCKED: Manual conversation required."
+                }
             }) return@connected
             Log.d("VM_DEBUG", ">>> onConnected!")
             audioPlayer.start()

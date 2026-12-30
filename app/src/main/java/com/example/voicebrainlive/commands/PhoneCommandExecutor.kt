@@ -224,6 +224,11 @@ class PhoneCommandExecutor(private val context: Context) {
     }
 
 
+    internal suspend fun executeExplicit(command:String,target:String?,value:String?):String =
+        DirectCommunication.dispatch(context,command,target,value,::isAuthorizationSessionOpen) {
+            executeAsync(command,target,value)
+        }
+
     suspend fun executeAsync(commandType: String, target: String?, value: String? = null): String {
         return withContext(Dispatchers.IO) {
             executeInternal(commandType, target, value)
